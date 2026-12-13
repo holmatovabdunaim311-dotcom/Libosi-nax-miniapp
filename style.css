@@ -257,3 +257,11 @@ main.admin,main.aedit{padding-top:10px}
 .custc .btn.sm{display:inline-block;width:auto;padding:9px 14px;font-size:13px;margin-top:10px;text-decoration:none;color:var(--accT)!important}
 .seg.cf button{padding:9px 4px;font-size:13px;border-radius:12px}.seg.cf button.on{background:var(--acc)}
 .demo a{cursor:pointer;text-decoration:underline}
+.rej{background:#fdecea;color:#b3261e;border-radius:12px;padding:10px 12px;font-size:13px;margin:8px 0}
+[data-theme=dark] .rej{background:#3a1d1b;color:#ffb4ab}
+.badge.sx{background:#fdecea;color:#b3261e}
+.stbtns .rejb.on{background:#b3261e;color:#fff}
+.botc .bst{font-size:13px;border-radius:12px;padding:10px 12px;margin:6px 0}
+.bst.good{background:#e7f4ec;color:#1e6b3a}.bst.warn{background:#fff4e0;color:#8a5a00}.bst.bad{background:#fdecea;color:#b3261e}
+[data-theme=dark] .bst.good{background:#1c3324;color:#9fe0b3}[data-theme=dark] .bst.warn{background:#3a2d12;color:#ffd58a}
+.botc a{color:inherit;font-weight:700}

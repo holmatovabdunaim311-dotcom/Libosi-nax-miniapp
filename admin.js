@@ -96,12 +96,12 @@
     return O().slice().reverse().map(o => {
       const st = LN.orderStatus(o), labels = ST();
       return `<div class="acard ord">
-        <div class="oh"><b>№${o.id}</b><span class="badge s${st}">${labels[st]}</span></div>
+        <div class="oh"><b>№${o.id}</b><span class="badge s${st < 0 ? "x" : st}">${st < 0 ? A("Рад шуд", "Отклонён") : labels[st]}</span></div>
         <div class="muted">${new Date(o.time).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${esc(window.I18N[state.lang][o.pay] || o.pay)}</div>
         <div class="cust">👤 ${esc(o.name)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.addr)}${o.com ? `<br>💬 ${esc(o.com)}` : ""}</div>
         ${o.items.map(i => { const p = LN.byId(i.id); return p ? `<div class="arow"><img src="${p.img}" alt=""><div class="f1">${esc(L(p.name))}<small class="muted">${i.size} · ×${i.qty}</small></div><b>${money(p.price * i.qty)}</b></div>` : ""; }).join("")}
         <div class="oh tot"><span>${A("Ҳамагӣ", "Итого")}</span><b>${money(o.total)}</b></div>
-        <div class="stbtns">${labels.map((l, k) => `<button class="${k === st ? "on" : ""}" data-a="st:${o.id}:${k}">${l}</button>`).join("")}</div>
+        <div class="stbtns">${labels.map((l, k) => `<button class="${k === st ? "on" : ""}" data-a="st:${o.id}:${k}">${l}</button>`).join("")}<button class="${st < 0 ? "on rejb" : "rejb"}" data-a="st:${o.id}:-1">❌ ${A("Рад", "Отказ")}</button></div>
       </div>`;
     }).join("");
   }
@@ -154,8 +154,22 @@
       </div>`).join("")}`;
   }
 
+  function botCard() {
+    if (!DB.on) return "";
+    const b = state.botSt;
+    if (!b) { DB.rpc("admin_bot_status", { p_pin: pin() }).then(r => { state.botSt = r || {}; LN.render(); }).catch(() => {}); return `<div class="acard"><h4>🤖 Telegram-бот</h4><p class="muted">⏳</p></div>`; }
+    const info = b.bot || {}, uname = info.username;
+    return `<div class="acard form botc"><h4>🤖 Telegram-бот</h4>
+      ${b.token ? `<div class="bst ${info.error ? "bad" : "good"}">${info.error ? "⚠️ " + esc(info.error) : uname ? `✅ ${A("Пайваст", "Подключён")}: <a href="https://t.me/${esc(uname)}" target="_blank">@${esc(uname)}</a>` : "⏳ " + A("Пайваст мешавад...", "Подключается...")}</div>
+        <div class="bst ${b.seller ? "good" : "warn"}">${b.seller ? "✅ " + A("Фармоишҳо ба Telegram-и шумо меоянд", "Заказы приходят вам в Telegram") : `👉 ${A("Охирин қадам: ба бот нависед", "Последний шаг: напишите боту")} <b>/admin ${A("ПАРОЛ", "ПАРОЛЬ")}</b> ${A("(пароли панели админ)", "(пароль админ-панели)")}`}</div>` : `<p class="muted">${A("Токенро аз @BotFather гиред ва ин ҷо гузоред. Он дар сервер махфӣ нигоҳ дошта мешавад.", "Возьмите токен у @BotFather и вставьте сюда. Он хранится на сервере в секрете.")}</p>`}
+      <label class="fl">${A("Токени бот", "Токен бота")}<input id="b_tok" type="password" autocomplete="off" placeholder="${b.token ? "••••••••  (" + A("нав кардан", "заменить") + ")" : "123456789:AA..."}"></label>
+      <button class="btn" data-a="savebot">🔗 ${A("Пайваст кардан", "Подключить")}</button>
+      ${b.token ? `<button class="btn ghost" data-a="botref">↻ ${A("Санҷидан", "Проверить")}</button>` : ""}
+    </div>`;
+  }
+
   function shop() {
-    return `<div class="acard form">
+    return `${botCard()}<div class="acard form">
       <h4>🔥 ${A("Аксия", "Акция")}</h4>
       <label class="fl">${A("Тахфиф, %", "Скидка, %")}<input id="s_sale" type="number" value="${S.sale.percent}"></label>
       <h4>🚚 ${A("Расондан", "Доставка")}</h4>
@@ -236,6 +250,15 @@
     const el = e.target.closest("[data-a]"); if (!el) return;
     const [cmd, x, y] = el.dataset.a.split(":");
     if (cmd === "exit") { sessionStorage.removeItem("ln_admin"); sessionStorage.removeItem("ln_apin"); return LN.go("settings"); }
+    if (cmd === "botref") { state.botSt = null; return LN.render(); }
+    if (cmd === "savebot") {
+      const v = document.querySelector("#b_tok").value.trim();
+      if (!/^\d{6,}:[\w-]{30,}$/.test(v)) return toast(A("Токен нодуруст аст", "Неверный токен"));
+      const appUrl = location.origin + location.pathname;
+      return DB.rpc("admin_set_bot", { p_pin: pin(), p_token: v, p_app_url: appUrl, p_name: S.name }).then(() => {
+        toast(A("Захира шуд ✓", "Сохранено ✓")); state.botSt = null; setTimeout(() => LN.render(), 2500);
+      }).catch(errT);
+    }
     if (cmd === "reload") { loadSrv(); return toast("↻"); }
     if (cmd === "cf") { state.cf = x; return LN.render(); }
     if (cmd === "tab") { state.atab = x; if (DB.on && Date.now() - (state.srvAt || 0) > 20000) loadSrv(); return LN.go("admin"); }

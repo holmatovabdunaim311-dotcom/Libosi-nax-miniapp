@@ -37,3 +37,11 @@ buyurtma formasi (ism, telefon, manzil, to'lov usuli), buyurtma Telegram'da sotu
 3. `config.js`: `name`, `slogan`, `sellerUsername`, `phone`, `whatsapp`, `instagram`, `shopId` ('mir-odejdy'), yetkazish, aksiya, promo-kodlar, to'lov turlari.
 4. `img/logo.png` va `img/` dagi rasmlar, `products.js` (boshlang'ich tovarlar; keyin mijoz o'zi admin paneldan o'zgartiradi).
 5. `index.html` dagi `?v=` raqamini oshiring, push qiling, BotFather'da Mini App havolasini bering.
+
+## Telegram bot (Supabase Edge Function `bot`)
+- Kod: `supabase/functions/bot/index.ts` (dashboard → Edge Functions, «Verify JWT» O'CHIQ). SQL: `supabase/bot.sql`.
+- Token kodda yoki repoda YO'Q: do'kon egasi uni admin panel → Мағоза → «Telegram-бот» maydoniga o'zi qo'yadi (serverda yopiq jadvalda saqlanadi).
+- Ulangach avtomatik: webhook, «Каталог» menyu tugmasi, /start salomi, bot tavsifi.
+- Sotuvchi botga `/admin <PIN>` yozadi → buyurtmalar shu chatga «Қабул / Рад» va holat tugmalari bilan keladi; mijozga holat xabari boradi.
+- Bot avatari: @BotFather → /setuserpic (logo_512.png).
+- Yangi do'kon: yangi bot token + admin panelda ulash. Funksiya bitta, `?shop=<shopId>` bilan ishlaydi.

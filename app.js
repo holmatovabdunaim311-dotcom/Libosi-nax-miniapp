@@ -200,14 +200,14 @@
       <div><span>${t("delivery")}</span><span>${T.del ? money(T.del) : t("free")}</span></div>
       <div class="tot"><span>${t("total")}</span><span>${money(T.total)}</span></div></div>`;
 
-  const orderStatus = o => { if (o.status != null) return o.status; const min = (Date.now() - o.time) / 60000; return min > 6 ? 3 : min > 3 ? 2 : min > 1 ? 1 : 0; };
+  const orderStatus = o => { if (o.status != null) return o.status; if (window.DB.on) return 0; const min = (Date.now() - o.time) / 60000; return min > 6 ? 3 : min > 3 ? 2 : min > 1 ? 1 : 0; };
   function orders() {
     if (!state.orders.length) return `<h2 class="ttl">${t("orders")}</h2><div class="emptyst">📦<p>${t("noOrders")}</p></div>`;
     return `<h2 class="ttl">${t("orders")}</h2>` + state.orders.slice().reverse().map(o => {
       const st = orderStatus(o);
       return `<div class="order">
         <div class="oh"><b>№${o.id}</b><span class="muted">${new Date(o.time).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>
-        <div class="steps">${[0, 1, 2, 3].map(i => `<div class="step ${i <= st ? "on" : ""}"><i>${["✓", "📦", "🚚", "🏠"][i]}</i><span>${t("st" + i)}</span></div>`).join("")}</div>
+        ${st < 0 ? `<div class="rej">❌ ${state.lang === "tg" ? "Фармоиш рад шуд. Барои маълумот ба фурӯшанда нависед." : "Заказ отклонён. Напишите продавцу для уточнения."}</div>` : `<div class="steps">${[0, 1, 2, 3].map(i => `<div class="step ${i <= st ? "on" : ""}"><i>${["✓", "📦", "🚚", "🏠"][i]}</i><span>${t("st" + i)}</span></div>`).join("")}</div>`}
         <div class="thumbs">${o.items.map(i => `<img src="${byId(i.id).img}" alt="">`).join("")}</div>
         <div class="oh"><b>${money(o.total)}</b><button class="mini" data-repeat="${o.id}">↻ ${t("repeat")}</button></div>
       </div>`;
@@ -245,7 +245,7 @@
         ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}
       </div>
       <div class="group"><button class="row link" data-admin><span>🔐 ${state.lang === "tg" ? "Барои фурӯшанда (Админ)" : "Для продавца (Админ)"}</span><span>›</span></button></div>
-      <p class="muted center">${S.name} · ${t("version")} 3.1</p>`;
+      <p class="muted center">${S.name} · ${t("version")} 3.2</p>`;
   }
 
   function nav() {
@@ -359,13 +359,13 @@
     // Kelajak uchun: backend (bot) ulanganda buyurtma to'g'ridan-to'g'ri do'kon guruhiga ketadi
     if (S.orderWebhook) fetch(S.orderWebhook, { method: "POST", body: JSON.stringify({ order: o, text, initData: tg && tg.initData }) }).catch(() => {});
 
-    if (DB.on) DB.safe("place_order", { p_id: String(id), p_data: o, p_tg: tgId });
+    if (DB.on) DB.safe("place_order", { p_id: String(id), p_data: { ...o, text }, p_tg: tgId });
     state.bonus = state.bonus - T.bon + earn;
     state.orders.push(o); state.cart = []; state.promo = 0; state.useBonus = false; save();
     try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
     const m = sheet(`<div class="ok">✓</div><h3>${t("thanks", { id })}</h3>
       <p class="muted">${t("bonusEarn", { n: earn })}</p>
-      ${S.orderWebhook ? `<p>${t("sentSeller")}</p>` : `<button class="btn" id="sendtg">✈️ ${t("sendTg")}</button>`}
+      ${S.orderWebhook || S._bot ? `<p>${t("sentSeller")}</p>` : `<button class="btn" id="sendtg">✈️ ${t("sendTg")}</button>`}
       <button class="btn ghost" id="toorders">📦 ${t("orders")}</button>`, "center");
     const link = `https://t.me/${S.sellerUsername}?text=${encodeURIComponent(text)}`;
     const st = m.querySelector("#sendtg");
@@ -438,6 +438,7 @@
     DB.safe("get_kv", {}).then(kv => {
       if (!kv) return;
       if (Array.isArray(kv.products)) { P = kv.products; store.set("products", P); }
+      S._bot = !!kv._bot;
       if (kv.shopcfg) { Object.assign(S, kv.shopcfg); store.set("shopcfg", kv.shopcfg); }
       if (!["aedit"].includes(state.view)) render();
     });
