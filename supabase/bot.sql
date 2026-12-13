@@ -50,3 +50,7 @@ $$ select coalesce((select jsonb_object_agg(key, value) from kv where shop=p_sho
    || jsonb_build_object('_bot', exists(select 1 from shops where shop=p_shop and bot_token is not null and seller_chat is not null)) $$;
 
 grant execute on function admin_set_bot, admin_bot_status, get_kv to anon;
+
+-- Edge function (service_role) jadvallarni o'qishi uchun (loyiha "Grant API access" o'chiq holda ochilgan bo'lsa shart)
+grant usage on schema public to service_role;
+grant all on shops, kv, orders, customers, settings to service_role;
