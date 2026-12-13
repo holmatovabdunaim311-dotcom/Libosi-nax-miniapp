@@ -373,6 +373,11 @@
     m.querySelector("#toorders").onclick = () => { m.remove(); go("orders"); };
   }
 
+  // ---------- to'liq ekran (Telegram Bot API 8.0+) ----------
+  const canFS = () => !!(tg && tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0"));
+  function toggleFS() { try { tg.isFullscreen ? tg.exitFullscreen() : tg.requestFullscreen(); } catch (e) {} }
+  if (tg && tg.onEvent) tg.onEvent("fullscreenChanged", () => render());
+
   // ---------- 3 nuqta menyu: havolani nusxalash / ulashish ----------
   function moreMenu() {
     const link = S.appLink || location.href, tj = state.lang === "tg";
@@ -380,12 +385,14 @@
       <div class="lnkbox"><span>${link.replace(/^https:\/\//, "")}</span></div>
       <button class="btn" id="mm_share">✈️ ${tj ? "Фиристодан ба дӯст" : "Отправить другу"}</button>
       <button class="btn ghost" id="mm_copy">🔗 ${tj ? "Нусха гирифтани пайванд" : "Скопировать ссылку"}</button>
+      ${canFS() ? `<button class="btn ghost" id="mm_fs">${tg.isFullscreen ? "🗗 " + (tj ? "Экрани хурд" : "Обычный экран") : "⛶ " + (tj ? "Экрани пурра" : "Во весь экран")}</button>` : ""}
       ${navigator.share ? `<button class="btn ghost" id="mm_os">📤 ${tj ? "Дигар барномаҳо" : "Другие приложения"}</button>` : ""}`);
     m.querySelector("#mm_share").onclick = () => { const u = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; tg ? tg.openTelegramLink(u) : window.open(u, "_blank"); };
     m.querySelector("#mm_copy").onclick = async () => {
       try { await navigator.clipboard.writeText(link); } catch (e) { const ta = document.createElement("textarea"); ta.value = link; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
       haptic("light"); toast(tj ? "Пайванд нусха шуд ✓" : "Ссылка скопирована ✓");
     };
+    const fs = m.querySelector("#mm_fs"); if (fs) fs.onclick = () => { m.remove(); toggleFS(); };
     const os = m.querySelector("#mm_os"); if (os) os.onclick = () => navigator.share({ title: S.name, url: link }).catch(() => {});
   }
 

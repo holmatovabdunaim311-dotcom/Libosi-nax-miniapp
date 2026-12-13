@@ -267,3 +267,5 @@ main.admin,main.aedit{padding-top:10px}
 .botc a{color:inherit;font-weight:700}
 .lnkbox{background:var(--card2);border-radius:14px;padding:12px 14px;font-weight:700;font-size:14px;text-align:center;word-break:break-all;margin:6px 0 4px}
 .top .hbtns{display:flex;gap:6px;flex:none}.top .iconb{width:38px;height:38px;border-radius:12px}.top .brand{min-width:0}.top .logo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:150px}
+/* Telegram to'liq ekran: tepadagi tizim tugmalari ostida qolmasin */
+body{padding-top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
