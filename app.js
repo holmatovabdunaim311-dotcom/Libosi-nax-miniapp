@@ -64,7 +64,7 @@
   const priceHtml = p => `<b>${money(p.price)}</b>${p.old ? ` <s>${money(p.old)}</s>` : ""}`;
   const card = p => `
     <div class="card" data-open="${p.id}">
-      <div class="ph"><img src="${(p.colorImgs && p.colorImgs[state.cc[p.id]]) || p.img}" alt="" loading="lazy">
+      <div class="ph"><img src="${(p.colorImgs && p.colorImgs[state.cc[p.id]]) || p.img}" alt="" loading="lazy" decoding="async">
         <div class="tags">${p.old ? `<span class="tag sale">−${pct(p)}%</span>` : ""}${p.isNew ? `<span class="tag new">NEW</span>` : ""}</div>
         <button class="fav ${state.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="fav">${state.favs.includes(p.id) ? "♥" : "♡"}</button>
         ${p.stock <= 3 ? `<span class="low">🔥 ${t("left", { n: p.stock })}</span>` : ""}</div>
@@ -245,23 +245,46 @@
 
   function render() {
     const V = views[state.view] || home;
+    // Qayta chizishda gorizontal qatorlar va sahifa joyini saqlash (sakrab ketmasin)
+    const keep = [...document.querySelectorAll(".hs")].map(e => e.scrollLeft);
+    const y = window.scrollY;
     app.innerHTML = `<main class="${state.view}">${V()}</main>` + (["product", "admin", "aedit"].includes(state.view) ? "" : nav());
     if (tg) { state.view === "product" ? tg.BackButton.show() : tg.BackButton.hide(); }
-    document.querySelectorAll(".hs").forEach(dragScroll);
+    document.querySelectorAll(".hs").forEach((e, i) => { dragScroll(e); if (!fresh && keep[i]) e.scrollLeft = keep[i]; });
+    if (!fresh) window.scrollTo(0, y);
+    app.firstElementChild.classList.toggle("anim", fresh); fresh = false;
     const sl = $("#slides");
     if (sl) sl.onscroll = () => { const i = Math.round(sl.scrollLeft / sl.clientWidth); document.querySelectorAll(".gdots i").forEach((d, k) => d.classList.toggle("on", k === i)); };
   }
   const views = { home, product, cart, orders, favs, settings };
-  function go(v) { state.view = v; render(); window.scrollTo(0, 0); }
+  let fresh = true;
+  function go(v) { state.view = v; fresh = true; render(); window.scrollTo(0, 0); }
 
   // Gorizontal qatorlar: sichqoncha g'ildiragi va tortib surish (Telegram Desktop / kompyuter uchun)
   function dragScroll(el) {
     if (el._ds) return; el._ds = 1;
-    el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-    let x0 = 0, s0 = 0, down = false, moved = false;
-    el.addEventListener("mousedown", e => { down = true; moved = false; x0 = e.pageX; s0 = el.scrollLeft; });
-    window.addEventListener("mousemove", e => { if (!down) return; const dx = e.pageX - x0; if (Math.abs(dx) > 5) { moved = true; el.scrollLeft = s0 - dx; el.classList.add("dragging"); } });
-    window.addEventListener("mouseup", () => { down = false; setTimeout(() => el.classList.remove("dragging"), 0); });
+    let target = null, raf = 0;
+    const glide = () => { const d = target - el.scrollLeft; if (Math.abs(d) < 1) { target = null; return; } el.scrollLeft += d * 0.18; raf = requestAnimationFrame(glide); };
+    el.addEventListener("wheel", e => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      const max = el.scrollWidth - el.clientWidth;
+      target = Math.max(0, Math.min(max, (target == null ? el.scrollLeft : target) + e.deltaY * 1.2));
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(glide);
+    }, { passive: false });
+    let x0 = 0, s0 = 0, down = false, moved = false, lx = 0, lt = 0, v = 0;
+    el.addEventListener("mousedown", e => { down = true; moved = false; x0 = lx = e.pageX; lt = performance.now(); s0 = el.scrollLeft; v = 0; cancelAnimationFrame(raf); target = null; });
+    window.addEventListener("mousemove", e => {
+      if (!down) return; const dx = e.pageX - x0;
+      if (Math.abs(dx) > 5) { moved = true; el.classList.add("dragging"); el.scrollLeft = s0 - dx; const now = performance.now(); v = (e.pageX - lx) / Math.max(1, now - lt); lx = e.pageX; lt = now; }
+    });
+    window.addEventListener("mouseup", () => {
+      if (!down) return; down = false;
+      if (moved) { // inertsiya bilan sekin to'xtash
+        const max = el.scrollWidth - el.clientWidth; target = Math.max(0, Math.min(max, el.scrollLeft - v * 260)); raf = requestAnimationFrame(glide);
+      }
+      setTimeout(() => el.classList.remove("dragging"), 0);
+    });
     el.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   }
 
