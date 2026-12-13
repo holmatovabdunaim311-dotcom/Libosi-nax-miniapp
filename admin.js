@@ -1,4 +1,4 @@
-// ===== Admin panel (namuna). Ma'lumotlar shu qurilmada saqlanadi; backend ulanganda serverga yoziladi =====
+// ===== Admin panel. config.js da Supabase berilgan bo'lsa hamma narsa serverda, bo'lmasa shu qurilmada =====
 (() => {
   const LN = window.LN, S = window.SHOP, C = window.CATEGORIES;
   const { state, store, views, money, toast, sheet } = LN;
@@ -7,6 +7,18 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const ST = () => [A("Қабул шуд", "Принят"), A("Омода мешавад", "Собирается"), A("Дар роҳ", "В пути"), A("Расонида шуд", "Доставлен")];
   state.atab = state.atab || "stats";
+  const DB = window.DB, pin = () => sessionStorage.getItem("ln_apin") || "";
+  const errT = () => toast(A("Хатои сервер, дубора кӯшиш кунед", "Ошибка сервера, попробуйте ещё раз"));
+  // Server rejimida buyurtmalar va mijozlar serverdan olinadi
+  const O = () => DB.on ? (state.srvOrders || []) : state.orders;
+  function loadSrv() {
+    if (!DB.on) return;
+    Promise.all([DB.rpc("admin_orders", { p_pin: pin() }), DB.rpc("admin_customers", { p_pin: pin() })]).then(([o, c]) => {
+      state.srvOrders = (o || []).map(x => ({ ...x, id: +x.id, status: x.status == null ? null : +x.status })).reverse();
+      state.srvCust = c || []; state.srvAt = Date.now();
+      if (["admin"].includes(state.view)) LN.render();
+    }).catch(errT);
+  }
   // Tayyor ranglar palitrasi (nomi bilan)
   const PALETTE = [["#111111", "Сиёҳ", "Чёрный"], ["#ffffff", "Сафед", "Белый"], ["#8d8d8d", "Хокистарӣ", "Серый"], ["#d8c3a5", "Беж", "Бежевый"],
     ["#c8a27a", "Қаҳваранги равшан", "Кэмел"], ["#5a3e2b", "Қаҳваранг", "Коричневый"], ["#7a2e3a", "Бордо", "Бордовый"], ["#d1495b", "Сурх", "Красный"],
@@ -25,15 +37,17 @@
   }
 
   function open() {
-    if (sessionStorage.getItem("ln_admin") === "1") return LN.go("admin");
+    if (sessionStorage.getItem("ln_admin") === "1") { loadSrv(); return LN.go("admin"); }
     const m = sheet(`<h3>🔐 ${A("Воридшавӣ ба панели админ", "Вход в админ-панель")}</h3>
       <input id="pin" type="password" inputmode="numeric" placeholder="${A("Парол", "Пароль")}" autocomplete="off">
       <p class="muted">${A("Намуна барои нишон додан: парол", "Для демонстрации: пароль")} <b>1234</b></p>
       <button class="btn" id="go">${A("Ворид шудан", "Войти")}</button>`);
     const inp = m.querySelector("#pin"); setTimeout(() => inp.focus(), 300);
+    const bad = () => { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); toast(A("Парол нодуруст", "Неверный пароль")); };
+    const good = () => { sessionStorage.setItem("ln_admin", "1"); sessionStorage.setItem("ln_apin", inp.value); m.remove(); loadSrv(); LN.go("admin"); };
     const tryIn = () => {
-      if (inp.value === S.adminPin) { sessionStorage.setItem("ln_admin", "1"); m.remove(); LN.go("admin"); }
-      else { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); toast(A("Парол нодуруст", "Неверный пароль")); }
+      if (!DB.on) return inp.value === S.adminPin ? good() : bad();
+      DB.rpc("admin_check", { p_pin: inp.value }).then(ok => ok ? good() : bad()).catch(errT);
     };
     m.querySelector("#go").onclick = tryIn;
     inp.onkeydown = e => { if (e.key === "Enter") tryIn(); };
@@ -41,32 +55,32 @@
 
   // ---------- views ----------
   function admin() {
-    const tabs = [["stats", "📊", A("Омор", "Статистика")], ["orders", "🧾", A("Фармоишҳо", "Заказы")], ["prods", "👗", A("Молҳо", "Товары")], ["shop", "🏪", A("Мағоза", "Магазин")]];
-    const body = { stats, orders, prods, shop }[state.atab]();
+    const tabs = [["stats", "📊", A("Омор", "Статистика")], ["orders", "🧾", A("Фармоишҳо", "Заказы")], ["cust", "👥", A("Мизоҷон", "Клиенты")], ["prods", "👗", A("Молҳо", "Товары")], ["shop", "🏪", A("Мағоза", "Магазин")]];
+    const body = { stats, orders, cust, prods, shop }[state.atab]();
     return `
       <div class="ahead"><div><small>${S.name}</small><h2>${A("Панели идора", "Админ-панель")}</h2></div>
         <button class="iconb" data-a="exit">✕</button></div>
       <div class="atabs">${tabs.map(([k, i, l]) => `<button class="${state.atab === k ? "on" : ""}" data-a="tab:${k}"><span>${i}</span>${l}</button>`).join("")}</div>
       ${body}
-      <p class="muted center demo">ℹ️ ${A("Намуна: маълумот дар ҳамин дастгоҳ нигоҳ дошта мешавад. Дар версияи пурра ҳама чиз дар сервер ва фармоишҳо ба гурӯҳи Telegram меояд.", "Демо: данные хранятся на этом устройстве. В полной версии всё на сервере, а заказы приходят в Telegram-группу.")}</p>`;
+      <p class="muted center demo">${DB.on ? `☁️ ${A("Ҳама маълумот дар сервер: тағйирот дар ҳамаи телефонҳо якбора намоён мешавад.", "Все данные на сервере: изменения сразу видны на всех телефонах.")} <a data-a="reload">↻ ${A("Навсозӣ", "Обновить")}</a>` : `ℹ️ ${A("Намуна: маълумот дар ҳамин дастгоҳ нигоҳ дошта мешавад.", "Демо: данные хранятся на этом устройстве.")}`}</p>`;
   }
 
   function stats() {
-    const O = state.orders, now = new Date();
+    const O_ = O(), now = new Date(); const Ox = O_;
     const dayKey = d => new Date(d).toDateString();
-    const today = O.filter(o => dayKey(o.time) === now.toDateString());
-    const rev = O.reduce((a, o) => a + o.total, 0);
-    const days = [...Array(7)].map((_, i) => { const d = new Date(now); d.setDate(d.getDate() - 6 + i); const sum = O.filter(o => dayKey(o.time) === d.toDateString()).reduce((a, o) => a + o.total, 0); return { d, sum }; });
+    const today = Ox.filter(o => dayKey(o.time) === now.toDateString());
+    const rev = Ox.reduce((a, o) => a + o.total, 0);
+    const days = [...Array(7)].map((_, i) => { const d = new Date(now); d.setDate(d.getDate() - 6 + i); const sum = Ox.filter(o => dayKey(o.time) === d.toDateString()).reduce((a, o) => a + o.total, 0); return { d, sum }; });
     const max = Math.max(1, ...days.map(x => x.sum));
-    const cnt = {}; O.forEach(o => o.items.forEach(i => cnt[i.id] = (cnt[i.id] || 0) + i.qty));
+    const cnt = {}; Ox.forEach(o => o.items.forEach(i => cnt[i.id] = (cnt[i.id] || 0) + i.qty));
     const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const low = LN.P.filter(p => !p.deleted && p.stock <= 3);
     const wd = state.lang === "tg" ? ["Яш", "Дш", "Сш", "Чш", "Пш", "Ҷм", "Шб"] : ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
     return `
       <div class="kpis">
         <div class="kpi dark"><small>${A("Имрӯз", "Сегодня")}</small><b>${money(today.reduce((a, o) => a + o.total, 0))}</b><span>${today.length} ${A("фармоиш", "заказов")}</span></div>
-        <div class="kpi"><small>${A("Ҳамагӣ", "Всего")}</small><b>${money(rev)}</b><span>${O.length} ${A("фармоиш", "заказов")}</span></div>
-        <div class="kpi"><small>${A("Чеки миёна", "Средний чек")}</small><b>${money(O.length ? Math.round(rev / O.length) : 0)}</b></div>
+        <div class="kpi"><small>${A("Ҳамагӣ", "Всего")}</small><b>${money(rev)}</b><span>${Ox.length} ${A("фармоиш", "заказов")}</span></div>
+        <div class="kpi"><small>${A("Чеки миёна", "Средний чек")}</small><b>${money(Ox.length ? Math.round(rev / Ox.length) : 0)}</b></div>
         <div class="kpi ${low.length ? "warn" : ""}"><small>${A("Кам монд", "Мало осталось")}</small><b>${low.length}</b><span>${A("мол", "товаров")}</span></div>
       </div>
       <div class="acard"><h4>${A("Фурӯш дар 7 рӯз", "Продажи за 7 дней")}</h4>
@@ -77,8 +91,9 @@
   }
 
   function orders() {
-    if (!state.orders.length) return `<div class="emptyst">🧾<p>${A("Фармоиш нест", "Заказов нет")}</p></div>`;
-    return state.orders.slice().reverse().map(o => {
+    if (DB.on && !state.srvOrders) return `<div class="emptyst">⏳<p>${A("Бор мешавад...", "Загрузка...")}</p></div>`;
+    if (!O().length) return `<div class="emptyst">🧾<p>${A("Фармоиш нест", "Заказов нет")}</p></div>`;
+    return O().slice().reverse().map(o => {
       const st = LN.orderStatus(o), labels = ST();
       return `<div class="acard ord">
         <div class="oh"><b>№${o.id}</b><span class="badge s${st}">${labels[st]}</span></div>
@@ -89,6 +104,39 @@
         <div class="stbtns">${labels.map((l, k) => `<button class="${k === st ? "on" : ""}" data-a="st:${o.id}:${k}">${l}</button>`).join("")}</div>
       </div>`;
     }).join("");
+  }
+
+  function cust() {
+    if (!DB.on) return `<div class="emptyst">👥<p>${A("Барои рӯйхати мизоҷон сервер лозим аст.", "Для списка клиентов нужен сервер.")}</p></div>`;
+    if (!state.srvCust) return `<div class="emptyst">⏳<p>${A("Бор мешавад...", "Загрузка...")}</p></div>`;
+    const C_ = state.srvCust, day = 864e5, now = Date.now();
+    const ago = ts => { const m = Math.round((now - new Date(ts)) / 6e4); return m < 1 ? A("ҳозир", "сейчас") : m < 60 ? m + A(" дақ", " мин") : m < 1440 ? Math.round(m / 60) + A(" соат", " ч") : Math.round(m / 1440) + A(" рӯз", " дн"); };
+    const ab = C_.filter(c => (c.cart || []).length);
+    const f = state.cf || "all";
+    const list = f === "cart" ? ab : f === "buy" ? C_.filter(c => c.orders > 0) : C_;
+    const nm = c => esc(c.name || A("Бе ном", "Без имени"));
+    return `
+      <div class="kpis">
+        <div class="kpi dark"><small>${A("Ҳамаи мизоҷон", "Всего клиентов")}</small><b>${C_.length}</b></div>
+        <div class="kpi"><small>${A("Имрӯз ворид шуданд", "Заходили сегодня")}</small><b>${C_.filter(c => now - new Date(c.last_seen) < day).length}</b></div>
+        <div class="kpi"><small>${A("Харид карданд", "Купили")}</small><b>${C_.filter(c => c.orders > 0).length}</b></div>
+        <div class="kpi ${ab.length ? "warn" : ""}"><small>${A("Сабадро партофтанд", "Бросили корзину")}</small><b>${ab.length}</b></div>
+      </div>
+      <div class="seg cf">${[["all", A("Ҳама", "Все")], ["cart", "🛒 " + A("Дар сабад", "В корзине")], ["buy", "✅ " + A("Харидорон", "Покупатели")]].map(([k, l]) => `<button class="${f === k ? "on" : ""}" data-a="cf:${k}">${l}</button>`).join("")}</div>
+      ${list.length ? list.map(c => {
+        const cart = (c.cart || []).map(i => LN.byId(i.id)).filter(Boolean);
+        const sum = (c.cart || []).reduce((a, i) => { const p = LN.byId(i.id); return a + (p ? p.price * i.qty : 0); }, 0);
+        const seen = [...new Set((c.viewed || []).map(v => v.id))].slice(0, 6).map(id => LN.byId(id)).filter(Boolean);
+        return `<div class="acard custc">
+          <div class="oh"><div class="cav">${nm(c).slice(0, 1)}</div><div class="f1"><b>${nm(c)}</b>
+            <small class="muted">${c.username ? `<a href="https://t.me/${esc(c.username)}" target="_blank">@${esc(c.username)}</a> · ` : ""}ID ${c.tg_id}${c.lang ? " · " + esc(c.lang) : ""}</small></div>
+            ${c.orders > 0 ? `<span class="badge s3">${c.orders} ${A("харид", "покуп.")}</span>` : ""}</div>
+          <div class="muted cmeta">🕒 ${ago(c.last_seen)} · ${A("ташриф", "визитов")}: ${c.visits}${c.phone ? ` · 📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ""}</div>
+          ${seen.length ? `<div class="cl">${A("Дид", "Смотрел")}:</div><div class="thumbs">${seen.map(p => `<img src="${p.img}" alt="" title="${esc(L(p.name))}">`).join("")}</div>` : ""}
+          ${cart.length ? `<div class="cl red">🛒 ${A("Дар сабад монд", "Оставил в корзине")} · ${money(sum)}</div><div class="thumbs">${cart.map(p => `<img src="${p.img}" alt="">`).join("")}</div>
+            ${c.username ? `<a class="btn sm" href="https://t.me/${esc(c.username)}?text=${encodeURIComponent(A("Салом! Шумо дар сабад мол гузоштед — тахфифи 5% бо коди SALOM 🎁", "Здравствуйте! У вас товар в корзине — скидка 5% по коду SALOM 🎁"))}" target="_blank">✉️ ${A("Ёдрас кардан", "Напомнить")}</a>` : ""}` : ""}
+        </div>`;
+      }).join("") : `<div class="emptyst">👥<p>${A("Ҳоло холӣ. Мизоҷон аз Telegram ворид шаванд — ин ҷо пайдо мешаванд.", "Пока пусто. Клиенты появятся, когда зайдут через Telegram.")}</p></div>`}`;
   }
 
   function prods() {
@@ -162,7 +210,7 @@
   views.admin = admin; views.aedit = aedit;
 
   // ---------- helpers ----------
-  const setP = list => { LN.P = list; };
+  const setP = list => { LN.P = list; if (DB.on) DB.rpc("admin_set", { p_pin: pin(), p_key: "products", p_value: list }).catch(errT); };
   function readForm() {
     const p = state.aedit, $ = s => document.querySelector(s);
     p.name = { tg: $("#e_ntg").value.trim(), ru: $("#e_nru").value.trim() || $("#e_ntg").value.trim() };
@@ -187,9 +235,16 @@
   app.addEventListener("click", e => {
     const el = e.target.closest("[data-a]"); if (!el) return;
     const [cmd, x, y] = el.dataset.a.split(":");
-    if (cmd === "exit") { sessionStorage.removeItem("ln_admin"); return LN.go("settings"); }
-    if (cmd === "tab") { state.atab = x; return LN.go("admin"); }
-    if (cmd === "st") { const o = state.orders.find(o => o.id === +x); o.status = +y; LN.save(); toast("✓ " + ST()[+y]); return LN.render(); }
+    if (cmd === "exit") { sessionStorage.removeItem("ln_admin"); sessionStorage.removeItem("ln_apin"); return LN.go("settings"); }
+    if (cmd === "reload") { loadSrv(); return toast("↻"); }
+    if (cmd === "cf") { state.cf = x; return LN.render(); }
+    if (cmd === "tab") { state.atab = x; if (DB.on && Date.now() - (state.srvAt || 0) > 20000) loadSrv(); return LN.go("admin"); }
+    if (cmd === "st") {
+      const o = O().find(o => o.id === +x); o.status = +y;
+      if (DB.on) DB.rpc("admin_set_status", { p_pin: pin(), p_id: String(o.id), p_status: String(y) }).catch(errT);
+      const mine = state.orders.find(q => q.id === +x); if (mine) { mine.status = +y; LN.save(); }
+      toast("✓ " + ST()[+y]); return LN.render();
+    }
     if (cmd === "stk") { const list = LN.P.map(p => p.id === +x ? { ...p, stock: Math.max(0, p.stock + +y) } : p); setP(list); return LN.render(); }
     if (cmd === "new") { state.aedit = { id: Math.max(...LN.P.map(p => p.id)) + 1, gender: ["w"], cat: "daily", img: "", price: 0, stock: 10, name: { tg: "", ru: "" }, desc: { tg: "", ru: "" }, colors: ["#1d1915"], sizes: ["S", "M", "L"] }; return LN.go("aedit"); }
     if (cmd === "edit") { state.aedit = JSON.parse(JSON.stringify(LN.byId(+x))); return LN.go("aedit"); }
@@ -209,7 +264,9 @@
     if (cmd === "saveshop") {
       const $ = s => document.querySelector(s);
       const cfg = { sale: { ...S.sale, percent: +$("#s_sale").value || 0 }, deliveryPrice: +$("#s_del").value || 0, freeDeliveryFrom: +$("#s_free").value || 0, phone: $("#s_phone").value.trim(), sellerUsername: $("#s_tg").value.trim().replace(/^@/, ""), whatsapp: $("#s_wa").value.replace(/\D/g, "") };
-      Object.assign(S, cfg); store.set("shopcfg", cfg); return toast(A("Захира шуд ✓", "Сохранено ✓"));
+      Object.assign(S, cfg); store.set("shopcfg", cfg);
+      if (DB.on) DB.rpc("admin_set", { p_pin: pin(), p_key: "shopcfg", p_value: cfg }).catch(errT);
+      return toast(A("Захира шуд ✓", "Сохранено ✓"));
     }
     if (cmd === "bc") { const v = document.querySelector("#bc").value.trim(); if (v) { toast(A("Паём фиристода шуд ✓ (намуна)", "Отправлено ✓ (демо)")); document.querySelector("#bc").value = ""; } return; }
     if (cmd === "wipe") {
@@ -221,12 +278,17 @@
       m.querySelector("#wc").onclick = () => m.remove();
       m.querySelector("#wok").onclick = () => {
         const inp = m.querySelector("#wp");
-        if (inp.value !== S.wipePin) { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); return toast(A("Парол нодуруст", "Неверный пароль")); }
-        setP(LN.P.map(p => ({ ...p, deleted: true, hidden: true }))); m.remove(); toast(A("Ҳамаи молҳо нест карда шуданд", "Все товары удалены")); state.atab = "prods"; LN.go("admin");
+        const bad = () => { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); toast(A("Парол нодуруст", "Неверный пароль")); };
+        const done = () => { LN.P = []; m.remove(); toast(A("Ҳамаи молҳо нест карда шуданд", "Все товары удалены")); state.atab = "prods"; LN.go("admin"); };
+        if (!DB.on) return inp.value === S.wipePin ? done() : bad();
+        DB.rpc("admin_wipe", { p_pin: pin(), p_wipe: inp.value }).then(done).catch(bad);
       };
       return;
     }
-    if (cmd === "reset") { localStorage.removeItem("ln_products"); localStorage.removeItem("ln_shopcfg"); location.reload(); }
+    if (cmd === "reset") {
+      const go = () => { localStorage.removeItem("ln_products"); localStorage.removeItem("ln_shopcfg"); location.reload(); };
+      return DB.on ? DB.rpc("admin_reset", { p_pin: pin() }).then(go).catch(errT) : go();
+    }
   });
   app.addEventListener("change", e => {
     const v = e.target.dataset.a2;

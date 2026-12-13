@@ -32,7 +32,14 @@
   const money = n => n.toLocaleString("ru-RU") + " " + L(S.currency);
   const byId = id => P.find(p => p.id === id);
   const haptic = (type = "light") => { try { tg && tg.HapticFeedback.impactOccurred(type); } catch (e) {} };
-  const save = () => ["cart", "favs", "orders", "bonus", "profile", "addrs", "addrSel", "notif"].forEach(k => store.set(k, state[k]));
+  const DB = window.DB, tgId = tgUser ? tgUser.id : null;
+  const track = p => { if (DB.on && tgId) DB.safe("track", { p_tg: tgId, p }); };
+  let cartSig = JSON.stringify(state.cart), cartT;
+  const save = () => {
+    ["cart", "favs", "orders", "bonus", "profile", "addrs", "addrSel", "notif"].forEach(k => store.set(k, state[k]));
+    const sig = JSON.stringify(state.cart);
+    if (sig !== cartSig) { cartSig = sig; clearTimeout(cartT); cartT = setTimeout(() => track({ cart: state.cart.map(i => ({ id: i.id, qty: i.qty, size: i.size })) }), 1500); }
+  };
   const catName = c => c.name[state.gender] && L(c.name[state.gender]);
 
   function applyTheme() {
@@ -238,7 +245,7 @@
         ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}
       </div>
       <div class="group"><button class="row link" data-admin><span>🔐 ${state.lang === "tg" ? "Барои фурӯшанда (Админ)" : "Для продавца (Админ)"}</span><span>›</span></button></div>
-      <p class="muted center">${S.name} · ${t("version")} 3.0</p>`;
+      <p class="muted center">${S.name} · ${t("version")} 3.1</p>`;
   }
 
   function nav() {
@@ -343,7 +350,7 @@
     state.profile = { name, phone };
     if (!state.addrs.includes(addr)) { state.addrs.push(addr); state.addrSel = state.addrs.length - 1; }
     const T = totals();
-    const id = 1000 + state.orders.length + 1 + Math.floor(Math.random() * 9);
+    const id = +String(Date.now()).slice(-7);
     const earn = Math.round(T.total * 0.03);
     const o = { id, time: Date.now(), items: state.cart.map(i => ({ ...i })), total: T.total, name, phone, addr, com, pay: state.pay };
     const lines = o.items.map((i, k) => { const p = byId(i.id); return `${k + 1}. ${p.name.tg} — ${i.size}, ×${i.qty} = ${p.price * i.qty} сом.`; });
@@ -352,6 +359,7 @@
     // Kelajak uchun: backend (bot) ulanganda buyurtma to'g'ridan-to'g'ri do'kon guruhiga ketadi
     if (S.orderWebhook) fetch(S.orderWebhook, { method: "POST", body: JSON.stringify({ order: o, text, initData: tg && tg.initData }) }).catch(() => {});
 
+    if (DB.on) DB.safe("place_order", { p_id: String(id), p_data: o, p_tg: tgId });
     state.bonus = state.bonus - T.bon + earn;
     state.orders.push(o); state.cart = []; state.promo = 0; state.useBonus = false; save();
     try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
@@ -372,7 +380,7 @@
     const d = el.dataset;
     if (d.cdot) { e.stopPropagation(); const [id, c] = d.cdot.split("|"); state.cc[id] = c; haptic(); return render(); }
     if (d.fav) { e.stopPropagation(); const id = +d.fav; state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : [...state.favs, id]; save(); haptic(); return render(); }
-    if (d.open) { const p = byId(+d.open); state.product = p; state.color = state.cc[p.id] || p.colors[0]; state.size = null; return go("product"); }
+    if (d.open) { const p = byId(+d.open); track({ view: { id: p.id, t: Date.now() } }); state.product = p; state.color = state.cc[p.id] || p.colors[0]; state.size = null; return go("product"); }
     if (d.go) return go(d.go);
     if (d.gender) { state.gender = d.gender; state.cat = "all"; state.fSize = null; store.set("gender", state.gender); haptic(); return render(); }
     if (d.cat) { state.cat = d.cat; haptic(); return render(); }
@@ -419,8 +427,25 @@
   try { tg && tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
   // Kengaytmalar (admin panel, AI admin va h.k.) uchun ichki API
   window.LN = {
-    state, store, views, render, go, t, L, money, toast, sheet, save, byId, orderStatus,
+    state, store, views, render, go, t, L, money, toast, sheet, save, byId, orderStatus, setS: cfg => Object.assign(S, cfg),
     get P() { return P; }, set P(v) { P = v; store.set("products", v); }
   };
   applyTheme(); render();
+
+  // ---------- server sinxron ----------
+  if (DB.on) {
+    track({ visit: "1", name: tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") : null, username: tgUser && tgUser.username, lang: tgUser && tgUser.language_code });
+    DB.safe("get_kv", {}).then(kv => {
+      if (!kv) return;
+      if (Array.isArray(kv.products)) { P = kv.products; store.set("products", P); }
+      if (kv.shopcfg) { Object.assign(S, kv.shopcfg); store.set("shopcfg", kv.shopcfg); }
+      if (!["aedit"].includes(state.view)) render();
+    });
+    const ids = state.orders.map(o => String(o.id));
+    if (ids.length) DB.safe("order_statuses", { p_ids: ids }).then(m => {
+      if (!m) return; let ch = 0;
+      state.orders.forEach(o => { if (m[o.id] != null && o.status !== +m[o.id]) { o.status = +m[o.id]; ch = 1; } });
+      if (ch) { save(); render(); }
+    });
+  }
 })();

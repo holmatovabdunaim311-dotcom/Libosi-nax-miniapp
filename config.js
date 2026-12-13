@@ -16,5 +16,10 @@ window.SHOP = {
   payments: ["cash", "alif", "dc", "milli"],
   defaultLang: "tg",
   adminPin: "1234",           // admin panel paroli (namuna)
-  wipePin: "4321"             // hamma tovarni o'chirish paroli (alohida)
+  wipePin: "4321",            // hamma tovarni o'chirish paroli (alohida)
+
+  // ---- Server (Supabase, bepul). Bo'sh qoldirilsa ilova serversiz (faqat telefonda) ishlaydi ----
+  shopId: "libosi-nav",       // Supabase'dagi do'kon kodi (shops jadvalidagi qator)
+  supabaseUrl: "https://oskqtdhtzhjyczbemivj.supabase.co",
+  supabaseKey: "sb_publishable_c-Pzpy-MgvcMHg-FfzrRYw_WIVHfIrj"  // ommaviy kalit (maxfiy emas)
 };

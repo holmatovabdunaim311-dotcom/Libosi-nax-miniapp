@@ -22,3 +22,18 @@ buyurtma formasi (ism, telefon, manzil, to'lov usuli), buyurtma Telegram'da sotu
 1. Telegram'da @BotFather → `/newbot` → bot nomi va username.
 2. `/mybots` → botni tanlang → **Bot Settings → Menu Button → Configure menu button** → havolani yuboring → tugma nomi: `Каталог`.
 3. (Ixtiyoriy) `/newapp` → botni tanlang → nom, tavsif, rasm (640x360) → havola → qisqa nom. Shunda `t.me/BOT/qisqanom` havolasi chiqadi.
+
+## Server (Supabase, bepul)
+- Loyiha: `libosi-nav` (Supabase, GitHub akkaunt orqali). Sxema: `supabase/schema.sql`.
+- Jadvallarga to'g'ridan-to'g'ri kirish yopiq; ilova faqat funksiyalar (RPC) orqali ishlaydi. Admin amallari PIN bilan serverda tekshiriladi.
+- Serverda: tovarlar, do'kon sozlamalari, buyurtmalar va holati, mijozlar (Telegram ismi, username, ID, til, tashriflar, ko'rgan tovarlari, savatchasi).
+- `config.js` da `supabaseUrl/supabaseKey` bo'sh bo'lsa, ilova serversiz (faqat telefonda) ishlaydi.
+
+## SHABLON: yangi do'kon qo'shish (≈15 daqiqa)
+1. Bu repodan nusxa (yangi repo) oching, GitHub Pages'ni yoqing (`gh-pages` branch).
+2. Supabase → SQL Editor'da yangi do'kon qatorini qo'shing (bitta Supabase loyihasi bir nechta do'konga yetadi):
+   `insert into shops(shop, admin_pin, wipe_pin) values ('mir-odejdy', '7391', '5820');`
+   Mijozga uzun, taxmin qilib bo'lmaydigan PIN bering (1234 faqat namuna uchun).
+3. `config.js`: `name`, `slogan`, `sellerUsername`, `phone`, `whatsapp`, `instagram`, `shopId` ('mir-odejdy'), yetkazish, aksiya, promo-kodlar, to'lov turlari.
+4. `img/logo.png` va `img/` dagi rasmlar, `products.js` (boshlang'ich tovarlar; keyin mijoz o'zi admin paneldan o'zgartiradi).
+5. `index.html` dagi `?v=` raqamini oshiring, push qiling, BotFather'da Mini App havolasini bering.
