@@ -14,5 +14,6 @@ window.SHOP = {
   sale: { percent: 20, hoursLeft: 36 },
   promoCodes: { "NAV10": 10, "SALOM": 5 },
   payments: ["cash", "alif", "dc", "milli"],
-  defaultLang: "tg"
+  defaultLang: "tg",
+  adminPin: "1234"            // admin panel paroli (namuna)
 };

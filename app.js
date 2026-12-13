@@ -2,11 +2,14 @@
   const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData !== undefined ? window.Telegram.WebApp : null;
   if (tg) { tg.ready(); tg.expand(); }
 
-  const S = window.SHOP, P = window.PRODUCTS, C = window.CATEGORIES, G = window.GENDERS;
+  const S = window.SHOP, C = window.CATEGORIES, G = window.GENDERS;
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem("ln_" + k)); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v) { localStorage.setItem("ln_" + k, JSON.stringify(v)); }
   };
+  // Admin paneldan tahrirlangan tovarlar shu qurilmada saqlanadi (backend ulanganda serverdan olinadi)
+  let P = store.get("products", null) || window.PRODUCTS;
+  Object.assign(S, store.get("shopcfg", {}));
   const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   const state = {
     lang: store.get("lang", S.defaultLang),
@@ -17,7 +20,7 @@
     profile: store.get("profile", { name: tgUser ? tgUser.first_name : "", phone: "" }),
     addrs: store.get("addrs", []), addrSel: store.get("addrSel", 0),
     notif: store.get("notif", { nNew: true, nOrder: true, nSale: false }),
-    product: null, color: null, size: null, promo: 0, pay: "cash", useBonus: false
+    cc: {}, product: null, color: null, size: null, promo: 0, pay: "cash", useBonus: false
   };
   const saleEnd = store.get("saleEnd", 0) > Date.now() ? store.get("saleEnd") : Date.now() + S.sale.hoursLeft * 3600e3;
   store.set("saleEnd", saleEnd);
@@ -54,19 +57,19 @@
   const priceHtml = p => `<b>${money(p.price)}</b>${p.old ? ` <s>${money(p.old)}</s>` : ""}`;
   const card = p => `
     <div class="card" data-open="${p.id}">
-      <div class="ph"><img src="${p.img}" alt="" loading="lazy">
+      <div class="ph"><img src="${(p.colorImgs && p.colorImgs[state.cc[p.id]]) || p.img}" alt="" loading="lazy">
         <div class="tags">${p.old ? `<span class="tag sale">−${pct(p)}%</span>` : ""}${p.isNew ? `<span class="tag new">NEW</span>` : ""}</div>
         <button class="fav ${state.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="fav">${state.favs.includes(p.id) ? "♥" : "♡"}</button>
         ${p.stock <= 3 ? `<span class="low">🔥 ${t("left", { n: p.stock })}</span>` : ""}</div>
       <div class="ci"><div class="nm">${L(p.name)}</div><div class="pr">${priceHtml(p)}</div>
-        <div class="dots">${p.colors.map(c => `<i style="background:${c}"></i>`).join("")}</div></div>
+        <div class="dots">${p.colors.map((c, k) => `<i data-cdot="${p.id}|${c}" class="${(state.cc[p.id] || p.colors[0]) === c ? "on" : ""}" style="background:${c}"></i>`).join("")}</div></div>
     </div>`;
   const timer = () => {
     let s = Math.max(0, Math.floor((saleEnd - Date.now()) / 1000));
     const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
     return [h, m, s].map(x => `<span>${String(x).padStart(2, "0")}</span>`).join("<em>:</em>");
   };
-  const ofGender = () => P.filter(p => p.gender.includes(state.gender));
+  const ofGender = () => P.filter(p => p.gender.includes(state.gender) && !p.hidden);
 
   // ---------- views ----------
   function home() {
@@ -77,9 +80,10 @@
     const g = G.find(x => x.id === state.gender);
     const plain = state.cat === "all" && !q && !state.fSize;
     return `
+      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span><span>🔥 ${t("sale")} −${S.sale.percent}%</span>`).join("")}</div></div>
       <header class="top">
         <div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div>
-        <button class="iconb" data-go="settings" aria-label="settings">⚙️</button>
+        <div class="hbtns"><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
       </header>
       <div class="seg">${G.map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>
       <div class="banner ${state.gender}">
@@ -88,16 +92,28 @@
         <div class="tm"><small>${t("endsIn")}</small><b id="tm">${timer()}</b></div></div>
       </div>
       <div class="sbar"><input class="search" placeholder="🔍  ${t("search")}" value="${state.q}" data-search><button class="iconb f" data-filter>⚙︎ ${t("filter")}${state.fSize || state.sort !== "pop" ? "<em></em>" : ""}</button></div>
-      <div class="cats">${C.filter(catName).map(c => `<button class="cat ${state.cat === c.id ? "on" : ""}" data-cat="${c.id}"><span>${typeof c.icon === "object" ? c.icon[state.gender] : c.icon}</span>${catName(c)}</button>`).join("")}</div>
+      <div class="cats hs">${C.filter(catName).map(c => { const im = c.id === "all" ? null : ofGender().find(p => p.cat === c.id); return `<button class="cat ${state.cat === c.id ? "on" : ""}" data-cat="${c.id}"><span class="ci2">${im ? `<img src="${im.img}" alt="">` : "✨"}</span><b>${catName(c)}</b></button>`; }).join("")}</div>
       ${plain ? `
-        <div class="sec"><h3>${t("newIn")}</h3></div><div class="hits">${ofGender().filter(p => p.isNew).map(card).join("")}</div>
-        <div class="sec"><h3>${t("hits")}</h3></div><div class="hits">${ofGender().filter(p => p.hit || p.old).map(card).join("")}</div>
+        <div class="stories hs">${stories().map(s => `<button class="story" data-cat="${s.cat}"><span><img src="${s.img}" alt=""></span>${s.name}</button>`).join("")}</div>
+        <div class="sec"><h3>${t("newIn")}</h3></div><div class="hits hs">${ofGender().filter(p => p.isNew).map(card).join("")}</div>
+        <div class="sec"><h3>${t("hits")}</h3></div><div class="hits hs">${ofGender().filter(p => p.hit || p.old).map(card).join("")}</div>
         <div class="sec"><h3>${t("catalog")}</h3><span class="muted">${list.length} ${t("items")}</span></div>` : `<div class="sec"><span class="muted">${list.length} ${t("items")}</span></div>`}
       <div class="grid">${list.map(card).join("")}</div>`;
   }
 
+  function stories() {
+    const ru = state.lang === "ru";
+    return state.gender === "w"
+      ? [{ img: "img/m09.jpg", cat: "outer", name: ru ? "Зима" : "Зимистон" }, { img: "img/m10.jpg", cat: "sport", name: ru ? "Спорт" : "Варзиш" }, { img: "img/m14.jpg", cat: "outer", name: ru ? "Пальто" : "Палто" }, { img: "img/m13.jpg", cat: "shoes", name: ru ? "Обувь" : "Пойафзол" }, { img: "img/p03.jpg", cat: "daily", name: ru ? "Платья" : "Куртаҳо" }]
+      : [{ img: "img/m11.jpg", cat: "outer", name: ru ? "Зима" : "Зимистон" }, { img: "img/m15.jpg", cat: "sport", name: ru ? "Спорт" : "Варзиш" }, { img: "img/m12.jpg", cat: "classic", name: ru ? "Классика" : "Классика" }, { img: "img/m16.jpg", cat: "outer", name: ru ? "Кожа" : "Чарм" }, { img: "img/m13.jpg", cat: "shoes", name: ru ? "Обувь" : "Пойафзол" }];
+  }
+
   function product() {
-    const p = state.product, imgs = p.gallery || [p.img];
+    const p = state.product;
+    // Tanlangan rangning rasmi birinchi chiqadi
+    const cimg = p.colorImgs && p.colorImgs[state.color];
+    const base = p.gallery || [p.img];
+    const imgs = cimg ? [cimg, ...base.slice(1)] : base;
     const sim = ofGender().filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 6);
     return `
       <div class="pd">
@@ -116,7 +132,7 @@
           <div class="lbl">${t("size")} <a href="#" data-sizehelp>📏 ${t("sizeHelp")}</a></div>
           <div class="sizes">${p.sizes.map(s => `<button class="sz ${state.size === s ? "on" : ""}" data-size="${s}">${s}</button>`).join("")}</div>
           <div class="perks"><div>🚚 ${t("delivery")}: ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</div><div>🎁 +${Math.round(p.price * 0.03)} ${t("points")}</div></div>
-          ${sim.length ? `<div class="sec"><h3>${t("similar")}</h3></div><div class="hits">${sim.map(card).join("")}</div>` : ""}
+          ${sim.length ? `<div class="sec"><h3>${t("similar")}</h3></div><div class="hits hs">${sim.map(card).join("")}</div>` : ""}
         </div>
         <div class="buybar"><div><small class="muted">${t("total")}</small><b>${money(p.price)}</b></div><button class="btn" data-add>${t("add")}</button></div>
       </div>`;
@@ -137,12 +153,13 @@
     return `
       <h2 class="ttl">${t("cart")} <span class="muted">${state.cart.reduce((a, i) => a + i.qty, 0)} ${t("items")}</span></h2>
       ${state.cart.map((i, k) => { const p = byId(i.id); return `
-        <div class="ci-row"><img src="${p.img}" alt="" data-open="${p.id}">
+        <div class="ci-row"><img src="${(p.colorImgs && p.colorImgs[i.color]) || p.img}" alt="" data-open="${p.id}">
           <div class="cr"><div class="nm">${L(p.name)}</div>
             <div class="muted"><span class="dot" style="background:${i.color}"></span> ${t("size")}: ${i.size}</div>
             <b>${money(p.price * i.qty)}</b></div>
           <div class="qty"><button data-qty="${k}:-1">−</button><span>${i.qty}</span><button data-qty="${k}:1">+</button></div>
         </div>`; }).join("")}
+      ${T.sub - T.disc < S.freeDeliveryFrom ? `<div class="freebar"><div>🚚 ${state.lang === "tg" ? "Боз" : "Ещё"} <b>${money(S.freeDeliveryFrom - T.sub + T.disc)}</b> ${state.lang === "tg" ? "то расондани ройгон" : "до бесплатной доставки"}</div><i style="width:${Math.min(100, (T.sub - T.disc) / S.freeDeliveryFrom * 100)}%"></i></div>` : `<div class="freebar fdone">🎉 ${t("delivery")}: ${t("free")}</div>`}
       <div class="promo"><input placeholder="🏷  ${t("promo")}" id="promo"><button data-promo>${t("apply")}</button></div>
       <label class="tgl"><span>🎁 ${t("useBonus", { n: state.bonus })}</span><input type="checkbox" data-usebonus ${state.useBonus ? "checked" : ""}><i></i></label>
       ${sumBox(T)}
@@ -166,7 +183,7 @@
       <div><span>${t("delivery")}</span><span>${T.del ? money(T.del) : t("free")}</span></div>
       <div class="tot"><span>${t("total")}</span><span>${money(T.total)}</span></div></div>`;
 
-  const orderStatus = o => { const min = (Date.now() - o.time) / 60000; return min > 6 ? 3 : min > 3 ? 2 : min > 1 ? 1 : 0; };
+  const orderStatus = o => { if (o.status != null) return o.status; const min = (Date.now() - o.time) / 60000; return min > 6 ? 3 : min > 3 ? 2 : min > 1 ? 1 : 0; };
   function orders() {
     if (!state.orders.length) return `<h2 class="ttl">${t("orders")}</h2><div class="emptyst">📦<p>${t("noOrders")}</p></div>`;
     return `<h2 class="ttl">${t("orders")}</h2>` + state.orders.slice().reverse().map(o => {
@@ -209,7 +226,8 @@
         <button class="row link" data-writetg><span>✈️ ${t("writeTg")}</span><span>›</span></button>
         ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}
       </div>
-      <p class="muted center">${S.name} · ${t("version")} 2.0</p>`;
+      <div class="group"><button class="row link" data-admin><span>🔐 ${state.lang === "tg" ? "Барои фурӯшанда (Админ)" : "Для продавца (Админ)"}</span><span>›</span></button></div>
+      <p class="muted center">${S.name} · ${t("version")} 3.0</p>`;
   }
 
   function nav() {
@@ -219,13 +237,26 @@
   }
 
   function render() {
-    const V = { home, product, cart, orders, favs, settings }[state.view];
-    app.innerHTML = `<main class="${state.view}">${V()}</main>` + (state.view === "product" ? "" : nav());
+    const V = views[state.view] || home;
+    app.innerHTML = `<main class="${state.view}">${V()}</main>` + (["product", "admin", "aedit"].includes(state.view) ? "" : nav());
     if (tg) { state.view === "product" ? tg.BackButton.show() : tg.BackButton.hide(); }
+    document.querySelectorAll(".hs").forEach(dragScroll);
     const sl = $("#slides");
     if (sl) sl.onscroll = () => { const i = Math.round(sl.scrollLeft / sl.clientWidth); document.querySelectorAll(".gdots i").forEach((d, k) => d.classList.toggle("on", k === i)); };
   }
+  const views = { home, product, cart, orders, favs, settings };
   function go(v) { state.view = v; render(); window.scrollTo(0, 0); }
+
+  // Gorizontal qatorlar: sichqoncha g'ildiragi va tortib surish (Telegram Desktop / kompyuter uchun)
+  function dragScroll(el) {
+    if (el._ds) return; el._ds = 1;
+    el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && el.scrollWidth > el.clientWidth) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    let x0 = 0, s0 = 0, down = false, moved = false;
+    el.addEventListener("mousedown", e => { down = true; moved = false; x0 = e.pageX; s0 = el.scrollLeft; });
+    window.addEventListener("mousemove", e => { if (!down) return; const dx = e.pageX - x0; if (Math.abs(dx) > 5) { moved = true; el.scrollLeft = s0 - dx; el.classList.add("dragging"); } });
+    window.addEventListener("mouseup", () => { down = false; setTimeout(() => el.classList.remove("dragging"), 0); });
+    el.addEventListener("click", e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  }
 
   // ---------- sheets ----------
   function filterSheet() {
@@ -302,11 +333,12 @@
 
   // ---------- events ----------
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg]");
+    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin]");
     if (!el) return;
     const d = el.dataset;
+    if (d.cdot) { e.stopPropagation(); const [id, c] = d.cdot.split("|"); state.cc[id] = c; haptic(); return render(); }
     if (d.fav) { e.stopPropagation(); const id = +d.fav; state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : [...state.favs, id]; save(); haptic(); return render(); }
-    if (d.open) { const p = byId(+d.open); state.product = p; state.color = p.colors[0]; state.size = null; return go("product"); }
+    if (d.open) { const p = byId(+d.open); state.product = p; state.color = state.cc[p.id] || p.colors[0]; state.size = null; return go("product"); }
     if (d.go) return go(d.go);
     if (d.gender) { state.gender = d.gender; state.cat = "all"; state.fSize = null; store.set("gender", state.gender); haptic(); return render(); }
     if (d.cat) { state.cat = d.cat; haptic(); return render(); }
@@ -330,6 +362,7 @@
     if ("saveprofile" in d) { state.profile = { name: $("#p_name").value.trim(), phone: $("#p_phone").value.trim() }; save(); toast(t("saved")); return render(); }
     if ("addaddr" in d) { const v = $("#p_addr").value.trim(); if (v) { state.addrs.push(v); save(); render(); } return; }
     if (d.deladdr) { state.addrs.splice(+d.deladdr, 1); state.addrSel = 0; save(); return render(); }
+    if ("admin" in d) return window.LNAdmin ? window.LNAdmin.open() : null;
     if ("invite" in d) { const url = `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
     if ("writetg" in d) { const url = `https://t.me/${S.sellerUsername}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
   });
@@ -348,5 +381,11 @@
   });
   if (tg) tg.BackButton.onClick(() => go("home"));
   setInterval(() => { const el = $("#tm"); if (el) el.innerHTML = timer(); }, 1000);
+  try { tg && tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
+  // Kengaytmalar (admin panel, AI admin va h.k.) uchun ichki API
+  window.LN = {
+    state, store, views, render, go, t, L, money, toast, sheet, save, byId, orderStatus,
+    get P() { return P; }, set P(v) { P = v; store.set("products", v); }
+  };
   applyTheme(); render();
 })();
