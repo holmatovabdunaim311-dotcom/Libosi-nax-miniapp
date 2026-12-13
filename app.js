@@ -365,7 +365,7 @@
     try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
     const m = sheet(`<div class="ok">✓</div><h3>${t("thanks", { id })}</h3>
       <p class="muted">${t("bonusEarn", { n: earn })}</p>
-      ${S.orderWebhook || S._bot ? `<p>${t("sentSeller")}</p>` : `<button class="btn" id="sendtg">✈️ ${t("sendTg")}</button>`}
+      ${S.orderWebhook || (DB.on && S._bot !== false) ? `<p>${t("sentSeller")}</p>` : `<button class="btn" id="sendtg">✈️ ${t("sendTg")}</button>`}
       <button class="btn ghost" id="toorders">📦 ${t("orders")}</button>`, "center");
     const link = `https://t.me/${S.sellerUsername}?text=${encodeURIComponent(text)}`;
     const st = m.querySelector("#sendtg");
