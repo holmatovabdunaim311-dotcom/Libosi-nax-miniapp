@@ -162,7 +162,7 @@
     return `<div class="acard form botc"><h4>🤖 Telegram-бот</h4>
       ${b.token ? `<div class="bst ${info.error ? "bad" : "good"}">${info.error ? "⚠️ " + esc(info.error) : uname ? `✅ ${A("Пайваст", "Подключён")}: <a href="https://t.me/${esc(uname)}" target="_blank">@${esc(uname)}</a>` : "⏳ " + A("Пайваст мешавад...", "Подключается...")}</div>
         <div class="bst ${b.seller ? "good" : "warn"}">${b.seller ? "✅ " + A("Фармоишҳо ба Telegram-и шумо меоянд", "Заказы приходят вам в Telegram") : `👉 ${A("Охирин қадам: ба бот нависед", "Последний шаг: напишите боту")} <b>/admin ${A("ПАРОЛ", "ПАРОЛЬ")}</b> ${A("(пароли панели админ)", "(пароль админ-панели)")}`}</div>` : `<p class="muted">${A("Токенро аз @BotFather гиред ва ин ҷо гузоред. Он дар сервер махфӣ нигоҳ дошта мешавад.", "Возьмите токен у @BotFather и вставьте сюда. Он хранится на сервере в секрете.")}</p>`}
-      <label class="fl">${A("Токени бот", "Токен бота")}<input id="b_tok" type="password" autocomplete="off" placeholder="${b.token ? "••••••••  (" + A("нав кардан", "заменить") + ")" : "123456789:AA..."}"></label>
+      <label class="fl">${A("Токени бот", "Токен бота")}<input id="b_tok" type="text" name="bt_nofill" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" style="-webkit-text-security:disc" placeholder="${b.token ? "••••••••  (" + A("нав кардан", "заменить") + ")" : "123456789:AA..."}"></label>
       <button class="btn" data-a="savebot">🔗 ${A("Пайваст кардан", "Подключить")}</button>
       ${b.token ? `<button class="btn ghost" data-a="botref">↻ ${A("Санҷидан", "Проверить")}</button>` : ""}
     </div>`;
@@ -253,7 +253,7 @@
     if (cmd === "botref") { state.botSt = null; return LN.render(); }
     if (cmd === "savebot") {
       const v = document.querySelector("#b_tok").value.trim();
-      if (!/^\d{6,}:[\w-]{30,}$/.test(v)) return toast(A("Токен нодуруст аст", "Неверный токен"));
+      if (!/^\d{6,}:[\w-]{30,}$/.test(v)) return toast(A("Токен нодуруст: пурра нусха кунед (тақрибан 46 аломат, бо «:»)", "Неверный токен: скопируйте целиком (~46 символов, с «:»)"));
       const appUrl = location.origin + location.pathname;
       return DB.rpc("admin_set_bot", { p_pin: pin(), p_token: v, p_app_url: appUrl, p_name: S.name }).then(() => {
         toast(A("Захира шуд ✓", "Сохранено ✓")); state.botSt = null; setTimeout(() => LN.render(), 2500);
