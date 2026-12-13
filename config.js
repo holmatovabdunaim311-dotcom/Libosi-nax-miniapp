@@ -4,8 +4,10 @@ window.SHOP = {
   slogan: { tg: "Либоси нав — кайфияти нав", ru: "Новая одежда — новое настроение" },
   currency: { tg: "сом.", ru: "сом." },
   // Buyurtma shu Telegram username'ga yuboriladi (do'kon egasi yoki menejer), @ belgisisiz
-  sellerUsername: "libosi_nav_admin",
-  phone: "+992 00 000 00 00",
+  sellerUsername: "Suhayb_003",
+  phone: "+992 93 606 05 47",
+  whatsapp: "79165195413",             // masalan "992936060547" (bo'sh bo'lsa tugma ko'rinmaydi)
+  instagram: "",
   deliveryPrice: 15,          // shahar ichida yetkazish narxi
   freeDeliveryFrom: 500,      // shu summadan yuqori bo'lsa yetkazish bepul
   // Aksiya: tugash vaqti (taymer uchun), chegirma foizi

@@ -15,7 +15,12 @@ window.I18N = {
     favs: "Писандидаҳо", noFavs: "Ҳоло чизе писанд накардед", home: "Асосӣ",
     height: "Қад (см)", weight: "Вазн (кг)", yourSize: "Андозаи шумо: {s}", find: "Ёфтан",
     sizeTable: "Ҷадвали андозаҳо", similar: "Шояд ба шумо писанд ояд", lowStockAlert: "Шитобед!",
-    days: "р", hrs: "с", mins: "д", secs: "с", back: "Бозгашт", qty: "Миқдор", items: "адад"
+    days: "р", hrs: "с", mins: "д", secs: "с", back: "Бозгашт", qty: "Миқдор", items: "адад",
+    newIn: "Навҳо", sort: "Тартиб", sPop: "Маъмул", sCheap: "Арзон", sExp: "Гарон", sNew: "Нав", filter: "Филтр", all: "Ҳама", showN: "Нишон додан ({n})", reset: "Тоза",
+    settings: "Танзимот", profile: "Профил", bonus: "Бонус", points: "балл", lang: "Забон", theme: "Намуди торик", myData: "Маълумоти ман",
+    addresses: "Суроғаҳои ман", addAddr: "Суроға илова кардан", notif: "Огоҳиномаҳо", nNew: "Коллексияи нав", nOrder: "Ҳолати фармоиш", nSale: "Аксия ва тахфиф",
+    invite: "Дӯстатро даъват кун", inviteTxt: "Барои ҳар дӯст +50 балл", contact: "Тамос бо мағоза", call: "Занг задан", writeTg: "Навиштан дар Telegram",
+    about: "Дар бораи мағоза", saved: "Захира шуд ✓", useBonus: "Бо бонус пардохт ({n})", bonusEarn: "+{n} балл ба ҳисоби шумо", chooseAddr: "Суроғаро интихоб кунед", newAddr: "Суроғаи нав", version: "Версия", save: "Захира"
   },
   ru: {
     search: "Поиск...", sale: "АКЦИЯ", saleText: "Скидки до {p}% на зимнюю коллекцию",
@@ -33,6 +38,11 @@ window.I18N = {
     favs: "Избранное", noFavs: "Пока ничего нет", home: "Главная",
     height: "Рост (см)", weight: "Вес (кг)", yourSize: "Ваш размер: {s}", find: "Подобрать",
     sizeTable: "Таблица размеров", similar: "Вам может понравиться", lowStockAlert: "Спешите!",
-    days: "д", hrs: "ч", mins: "м", secs: "с", back: "Назад", qty: "Кол-во", items: "шт"
+    days: "д", hrs: "ч", mins: "м", secs: "с", back: "Назад", qty: "Кол-во", items: "шт",
+    newIn: "Новинки", sort: "Сортировка", sPop: "Популярные", sCheap: "Дешевле", sExp: "Дороже", sNew: "Новые", filter: "Фильтр", all: "Все", showN: "Показать ({n})", reset: "Сброс",
+    settings: "Настройки", profile: "Профиль", bonus: "Бонусы", points: "баллов", lang: "Язык", theme: "Тёмная тема", myData: "Мои данные",
+    addresses: "Мои адреса", addAddr: "Добавить адрес", notif: "Уведомления", nNew: "Новые коллекции", nOrder: "Статус заказа", nSale: "Акции и скидки",
+    invite: "Пригласи друга", inviteTxt: "+50 баллов за каждого друга", contact: "Связаться с магазином", call: "Позвонить", writeTg: "Написать в Telegram",
+    about: "О магазине", saved: "Сохранено ✓", useBonus: "Оплатить бонусами ({n})", bonusEarn: "+{n} баллов на ваш счёт", chooseAddr: "Выберите адрес", newAddr: "Новый адрес", version: "Версия", save: "Сохранить"
   }
 };
