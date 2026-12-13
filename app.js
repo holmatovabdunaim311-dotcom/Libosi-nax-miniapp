@@ -58,6 +58,8 @@
     m: `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l4 3 4-3 4 3-2 4h-2v11H8V10H6L4 6z"/><path d="M12 6l-1 3 1 4 1-4z"/></svg>`
   };
   window.LN_GI = GI;
+  const IG = `<svg class="igi" viewBox="0 0 24 24"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/><stop offset=".6" stop-color="#d62976"/><stop offset=".85" stop-color="#962fbf"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6.5" fill="url(#igg)"/><rect x="6" y="6" width="12" height="12" rx="3.8" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.9" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.6" cy="7.4" r="1" fill="#fff"/></svg>`;
+  const openLink = url => { try { tg ? tg.openLink(url) : window.open(url, "_blank"); } catch (e) { window.open(url, "_blank"); } };
 
   // ---------- components ----------
   const pct = p => Math.round((1 - p.price / p.old) * 100);
@@ -105,7 +107,8 @@
         <div class="sec"><h3>${t("newIn")}</h3></div><div class="hits hs">${ofGender().filter(p => p.isNew).map(card).join("")}</div>
         <div class="sec"><h3>${t("hits")}</h3></div><div class="hits hs">${ofGender().filter(p => p.hit || p.old).map(card).join("")}</div>
         <div class="sec"><h3>${t("catalog")}</h3><span class="muted">${list.length} ${t("items")}</span></div>` : `<div class="sec"><span class="muted">${list.length} ${t("items")}</span></div>`}
-      <div class="grid">${list.map(card).join("")}</div>`;
+      <div class="grid">${list.map(card).join("")}</div>
+      ${S.instagram ? `<button class="igcard" data-ig>${IG}<div><b>@${S.instagram}</b><small>${state.lang === "tg" ? "Моро дар Instagram пайгирӣ кунед" : "Подписывайтесь в Instagram"}</small></div><span>›</span></button>` : ""}`;
   }
 
   function stories() {
@@ -231,6 +234,7 @@
         <button class="row link" data-invite><span>🎁 ${t("invite")}<small class="muted">${t("inviteTxt")}</small></span><span>›</span></button>
         <a class="row link" href="tel:${S.phone.replace(/\s/g, "")}"><span>📞 ${t("call")}<small class="muted">${S.phone}</small></span><span>›</span></a>
         <button class="row link" data-writetg><span>✈️ ${t("writeTg")}</span><span>›</span></button>
+        ${S.instagram ? `<button class="row link" data-ig><span class="igrow">${IG}<span>Instagram<small class="muted">@${S.instagram}</small></span></span><span>›</span></button>` : ""}
         ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}
       </div>
       <div class="group"><button class="row link" data-admin><span>🔐 ${state.lang === "tg" ? "Барои фурӯшанда (Админ)" : "Для продавца (Админ)"}</span><span>›</span></button></div>
@@ -363,7 +367,7 @@
 
   // ---------- events ----------
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin]");
+    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig]");
     if (!el) return;
     const d = el.dataset;
     if (d.cdot) { e.stopPropagation(); const [id, c] = d.cdot.split("|"); state.cc[id] = c; haptic(); return render(); }
@@ -392,6 +396,7 @@
     if ("saveprofile" in d) { state.profile = { name: $("#p_name").value.trim(), phone: $("#p_phone").value.trim() }; save(); toast(t("saved")); return render(); }
     if ("addaddr" in d) { const v = $("#p_addr").value.trim(); if (v) { state.addrs.push(v); save(); render(); } return; }
     if (d.deladdr) { state.addrs.splice(+d.deladdr, 1); state.addrSel = 0; save(); return render(); }
+    if ("ig" in d) return openLink(`https://instagram.com/${S.instagram}`);
     if ("admin" in d) return window.LNAdmin ? window.LNAdmin.open() : null;
     if ("invite" in d) { const url = `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
     if ("writetg" in d) { const url = `https://t.me/${S.sellerUsername}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }

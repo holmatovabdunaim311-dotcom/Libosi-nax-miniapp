@@ -7,7 +7,7 @@ window.SHOP = {
   sellerUsername: "Suhayb_003",
   phone: "+992 93 606 05 47",
   whatsapp: "79165195413",             // masalan "992936060547" (bo'sh bo'lsa tugma ko'rinmaydi)
-  instagram: "",
+  instagram: "libosi_nav",    // @ belgisisiz (namuna)
   deliveryPrice: 15,          // shahar ichida yetkazish narxi
   freeDeliveryFrom: 500,      // shu summadan yuqori bo'lsa yetkazish bepul
   // Aksiya: tugash vaqti (taymer uchun), chegirma foizi
