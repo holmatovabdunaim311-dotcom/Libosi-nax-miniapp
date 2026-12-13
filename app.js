@@ -99,7 +99,7 @@
       <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span><span>🔥 ${t("sale")} −${S.sale.percent}%</span>`).join("")}</div></div>
       <header class="top">
         <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div></div>
-        <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? "🗗" : "⛶"}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
+        <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? "🗗" : "☐"}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
       </header>
       <div class="seg">${G.map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${GI[x.id]}${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>
       <div class="banner ${state.gender}">
