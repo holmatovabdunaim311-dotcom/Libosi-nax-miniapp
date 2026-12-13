@@ -7,6 +7,22 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const ST = () => [A("Қабул шуд", "Принят"), A("Омода мешавад", "Собирается"), A("Дар роҳ", "В пути"), A("Расонида шуд", "Доставлен")];
   state.atab = state.atab || "stats";
+  // Tayyor ranglar palitrasi (nomi bilan)
+  const PALETTE = [["#111111", "Сиёҳ", "Чёрный"], ["#ffffff", "Сафед", "Белый"], ["#8d8d8d", "Хокистарӣ", "Серый"], ["#d8c3a5", "Беж", "Бежевый"],
+    ["#c8a27a", "Қаҳваранги равшан", "Кэмел"], ["#5a3e2b", "Қаҳваранг", "Коричневый"], ["#7a2e3a", "Бордо", "Бордовый"], ["#d1495b", "Сурх", "Красный"],
+    ["#f4acb7", "Гулобӣ", "Розовый"], ["#cdb4db", "Нилуфарӣ", "Сиреневый"], ["#5e548e", "Бунафш", "Фиолетовый"], ["#1d3557", "Кабуди торик", "Тёмно-синий"],
+    ["#4a6fa5", "Кабуд", "Синий"], ["#a8dadc", "Осмонӣ", "Голубой"], ["#2a9d8f", "Фирӯзаӣ", "Бирюзовый"], ["#6b705c", "Зайтунӣ", "Оливковый"],
+    ["#2d6a4f", "Сабз", "Зелёный"], ["#e9c46a", "Зард", "Жёлтый"], ["#f4a261", "Норинҷӣ", "Оранжевый"], ["#efe6d8", "Ширӣ", "Молочный"]];
+  function pickColor(cb) {
+    const m = sheet(`<h3>🎨 ${A("Рангро интихоб кунед", "Выберите цвет")}</h3>
+      <div class="pal">${PALETTE.map(([c, tg, ru]) => `<button data-pc="${c}"><i style="background:${c}"></i><span>${A(tg, ru)}</span></button>`).join("")}</div>
+      <label class="fl">${A("Ё ранги дигар", "Или другой цвет")}<input type="color" id="pc_any" value="#888888"></label>
+      <button class="btn" id="pc_ok">${A("Ин рангро гирифтан", "Выбрать этот цвет")}</button>`);
+    m.addEventListener("click", e => {
+      const b = e.target.closest("[data-pc]"); if (b) { m.remove(); cb(b.dataset.pc); }
+      if (e.target.id === "pc_ok") { m.remove(); cb(m.querySelector("#pc_any").value); }
+    });
+  }
 
   function open() {
     if (sessionStorage.getItem("ln_admin") === "1") return LN.go("admin");
@@ -119,15 +135,16 @@
         <label class="photo"><img id="e_img" src="${p.img || ""}" alt="" ${p.img ? "" : "hidden"}><span>${p.img ? "" : "📷 "}${A("Сурат илова кардан", "Добавить фото")}</span><input type="file" accept="image/*" id="e_file"></label>
         <label class="fl">${A("Ном (тоҷикӣ)", "Название (тадж.)")}<input id="e_ntg" value="${esc(p.name.tg)}"></label>
         <label class="fl">${A("Ном (русӣ)", "Название (рус.)")}<input id="e_nru" value="${esc(p.name.ru)}"></label>
-        <div class="row2"><label class="fl">${A("Нарх", "Цена")}<input id="e_price" type="number" value="${p.price || ""}"></label><label class="fl">${A("Нархи кӯҳна", "Старая цена")}<input id="e_old" type="number" value="${p.old || ""}"></label></div>
+        <div class="row2"><label class="fl">${A("Нарх", "Цена")}<input id="e_price" type="number" value="${p.price || ""}"></label><label class="fl">${A("Нархи кӯҳна", "Старая цена")}<input id="e_old" type="number" placeholder="${A("ихтиёрӣ", "необяз.")}" value="${p.old || ""}"></label></div>
+        <small class="hint">💡 ${A("«Нархи кӯҳна» — нархи пеш аз тахфиф. Агар пур кунед, дар мағоза хат зада мешавад ва нишони «−20%» пайдо мешавад.", "«Старая цена» — цена до скидки. Если заполнить, она будет зачёркнута и появится значок «−20%».")}</small>
         <div class="row2"><label class="fl">${A("Қолдиқ", "Остаток")}<input id="e_stock" type="number" value="${p.stock}"></label>
           <label class="fl">${A("Категория", "Категория")}<select id="e_cat">${cats.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${L(c.name.m || c.name.w)}</option>`).join("")}</select></label></div>
         <div class="fl">${A("Барои кӣ", "Для кого")}<div class="pays"><button class="pay ${p.gender.includes("w") ? "on" : ""}" data-a="g:w">👩 ${A("Занона", "Женская")}</button><button class="pay ${p.gender.includes("m") ? "on" : ""}" data-a="g:m">👨 ${A("Мардона", "Мужская")}</button></div></div>
         <label class="fl">${A("Андозаҳо (бо вергул)", "Размеры (через запятую)")}<input id="e_sizes" value="${esc(p.sizes.join(", "))}"></label>
-        <div class="fl">${A("Рангҳо", "Цвета")}<div class="colors">${p.colors.map((c, k) => `<span class="cpick"><input type="color" value="${c}" data-ci="${k}"><button data-a="cdel:${k}">✕</button></span>`).join("")}<button class="clr addc" data-a="cadd">＋</button></div></div>
+        <div class="fl">${A("Рангҳо", "Цвета")}<div class="colors">${p.colors.map((c, k) => `<span class="cpick"><button class="sw" style="background:${c}" data-a="cset:${k}"></button><input type="hidden" value="${c}" data-ci="${k}"><button class="x" data-a="cdel:${k}">✕</button></span>`).join("")}<button class="clr addc" data-a="cadd">＋</button></div><small class="hint">${A("Ранги дилхоҳро аз палитра интихоб кунед.", "Выберите нужный цвет из палитры.")}</small></div>
         <label class="fl">${A("Тавсиф", "Описание")}<textarea id="e_desc" rows="2">${esc(L(p.desc))}</textarea></label>
-        <label class="tgl"><span>⭐ ${A("Хит", "Хит")}</span><input type="checkbox" id="e_hit" ${p.hit ? "checked" : ""}><i></i></label>
-        <label class="tgl"><span>🆕 NEW</span><input type="checkbox" id="e_new" ${p.isNew ? "checked" : ""}><i></i></label>
+        <label class="tgl"><span>⭐ ${A("Хит", "Хит")}<small class="muted">${A("Дар қатори «Хитҳои фурӯш» нишон дода мешавад", "Показывается в ряду «Хиты продаж»")}</small></span><input type="checkbox" id="e_hit" ${p.hit ? "checked" : ""}><i></i></label>
+        <label class="tgl"><span>🆕 NEW<small class="muted">${A("Нишони «NEW» ва дар қатори «Навҳо»", "Значок «NEW» и ряд «Новинки»")}</small></span><input type="checkbox" id="e_new" ${p.isNew ? "checked" : ""}><i></i></label>
         <button class="btn" data-a="save">💾 ${A("Захира кардан", "Сохранить")}</button>
         ${isNew ? "" : `<button class="btn ghost red" data-a="del">🗑 ${A("Нест кардан", "Удалить")}</button>`}
       </div>`;
@@ -169,7 +186,8 @@
     if (cmd === "edit") { state.aedit = JSON.parse(JSON.stringify(LN.byId(+x))); return LN.go("aedit"); }
     if (cmd === "back") { state.atab = "prods"; return LN.go("admin"); }
     if (cmd === "g") { readForm(); const g = state.aedit.gender; state.aedit.gender = g.includes(x) ? (g.length > 1 ? g.filter(v => v !== x) : g) : [...g, x]; return LN.render(); }
-    if (cmd === "cadd") { readForm(); state.aedit.colors.push("#888888"); return LN.render(); }
+    if (cmd === "cadd") { readForm(); return pickColor(c => { state.aedit.colors.push(c); LN.render(); }); }
+    if (cmd === "cset") { readForm(); return pickColor(c => { state.aedit.colors[+x] = c; LN.render(); }); }
     if (cmd === "cdel") { e.preventDefault(); readForm(); if (state.aedit.colors.length > 1) state.aedit.colors.splice(+x, 1); return LN.render(); }
     if (cmd === "save") {
       readForm(); const p = state.aedit;
