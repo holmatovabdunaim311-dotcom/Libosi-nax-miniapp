@@ -4,6 +4,7 @@ window.SHOP = {
   slogan: { tg: "Либоси нав — кайфияти нав", ru: "Новая одежда — новое настроение" },
   currency: { tg: "сом.", ru: "сом." },
   // Buyurtma shu Telegram username'ga yuboriladi (do'kon egasi yoki menejer), @ belgisisiz
+  appLink: "https://t.me/libosi_nav_bot/shop",  // mini app havolasi (BotFather /newapp) — ulashish uchun
   sellerUsername: "Suhayb_003",
   phone: "+992 93 606 05 47",
   whatsapp: "79165195413",             // masalan "992936060547" (bo'sh bo'lsa tugma ko'rinmaydi)

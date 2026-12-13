@@ -99,7 +99,7 @@
       <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span><span>🔥 ${t("sale")} −${S.sale.percent}%</span>`).join("")}</div></div>
       <header class="top">
         <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div></div>
-        <div class="hbtns"><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
+        <div class="hbtns"><button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
       </header>
       <div class="seg">${G.map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${GI[x.id]}${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>
       <div class="banner ${state.gender}">
@@ -373,9 +373,25 @@
     m.querySelector("#toorders").onclick = () => { m.remove(); go("orders"); };
   }
 
+  // ---------- 3 nuqta menyu: havolani nusxalash / ulashish ----------
+  function moreMenu() {
+    const link = S.appLink || location.href, tj = state.lang === "tg";
+    const m = sheet(`<h3>${S.name}</h3>
+      <div class="lnkbox"><span>${link.replace(/^https:\/\//, "")}</span></div>
+      <button class="btn" id="mm_share">✈️ ${tj ? "Фиристодан ба дӯст" : "Отправить другу"}</button>
+      <button class="btn ghost" id="mm_copy">🔗 ${tj ? "Нусха гирифтани пайванд" : "Скопировать ссылку"}</button>
+      ${navigator.share ? `<button class="btn ghost" id="mm_os">📤 ${tj ? "Дигар барномаҳо" : "Другие приложения"}</button>` : ""}`);
+    m.querySelector("#mm_share").onclick = () => { const u = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; tg ? tg.openTelegramLink(u) : window.open(u, "_blank"); };
+    m.querySelector("#mm_copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(link); } catch (e) { const ta = document.createElement("textarea"); ta.value = link; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+      haptic("light"); toast(tj ? "Пайванд нусха шуд ✓" : "Ссылка скопирована ✓");
+    };
+    const os = m.querySelector("#mm_os"); if (os) os.onclick = () => navigator.share({ title: S.name, url: link }).catch(() => {});
+  }
+
   // ---------- events ----------
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig]");
+    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig],[data-more]");
     if (!el) return;
     const d = el.dataset;
     if (d.cdot) { e.stopPropagation(); const [id, c] = d.cdot.split("|"); state.cc[id] = c; haptic(); return render(); }
@@ -406,7 +422,8 @@
     if (d.deladdr) { state.addrs.splice(+d.deladdr, 1); state.addrSel = 0; save(); return render(); }
     if ("ig" in d) return openLink(`https://instagram.com/${S.instagram}`);
     if ("admin" in d) return window.LNAdmin ? window.LNAdmin.open() : null;
-    if ("invite" in d) { const url = `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
+    if ("more" in d) return moreMenu();
+    if ("invite" in d) { const url = `https://t.me/share/url?url=${encodeURIComponent(S.appLink || location.href)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
     if ("writetg" in d) { const url = `https://t.me/${S.sellerUsername}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
   });
   app.addEventListener("change", e => {

@@ -265,3 +265,5 @@ main.admin,main.aedit{padding-top:10px}
 .bst.good{background:#e7f4ec;color:#1e6b3a}.bst.warn{background:#fff4e0;color:#8a5a00}.bst.bad{background:#fdecea;color:#b3261e}
 [data-theme=dark] .bst.good{background:#1c3324;color:#9fe0b3}[data-theme=dark] .bst.warn{background:#3a2d12;color:#ffd58a}
 .botc a{color:inherit;font-weight:700}
+.lnkbox{background:var(--card2);border-radius:14px;padding:12px 14px;font-weight:700;font-size:14px;text-align:center;word-break:break-all;margin:6px 0 4px}
+.top .hbtns{display:flex;gap:6px;flex:none}.top .iconb{width:38px;height:38px;border-radius:12px}.top .brand{min-width:0}.top .logo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:150px}
