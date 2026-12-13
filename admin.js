@@ -100,7 +100,7 @@
       ${list.map(p => `<div class="acard prow ${p.hidden ? "off" : ""}">
         <img src="${p.img}" alt="" data-a="edit:${p.id}">
         <div class="f1" data-a="edit:${p.id}"><b>${esc(L(p.name))}</b><div class="muted">${money(p.price)}${p.old ? ` · <s>${money(p.old)}</s>` : ""}</div>
-          <div class="muted">${p.gender.map(g => g === "w" ? "👩" : "👨").join("")} ${esc(L(C.find(c => c.id === p.cat).name[p.gender[0]] || { tg: p.cat, ru: p.cat }))}</div></div>
+          <div class="muted">${p.gender.map(g => window.LN_GI[g]).join("")} ${esc(L(C.find(c => c.id === p.cat).name[p.gender[0]] || { tg: p.cat, ru: p.cat }))}</div></div>
         <div class="stk"><small>${A("Қолдиқ", "Остаток")}</small><div class="qty"><button data-a="stk:${p.id}:-1">−</button><span class="${p.stock <= 3 ? "red" : ""}">${p.stock}</span><button data-a="stk:${p.id}:1">+</button></div>
           <label class="tgl mini2"><input type="checkbox" data-a2="vis:${p.id}" ${p.hidden ? "" : "checked"}><i></i></label></div>
       </div>`).join("")}`;
@@ -123,6 +123,9 @@
       <textarea id="bc" rows="3" placeholder="${A("Масалан: Коллексияи нави зимистона омад! −20%", "Например: Новая зимняя коллекция! −20%")}"></textarea>
       <button class="btn ghost" data-a="bc">✈️ ${A("Фиристодан", "Отправить")}</button>
       <p class="muted">${A("Дар версияи пурра тавассути бот ба ҳамаи муштариён меравад.", "В полной версии бот отправит всем клиентам.")}</p></div>
+    <div class="acard danger"><h4>⚠️ ${A("Минтақаи хатарнок", "Опасная зона")}</h4>
+      <p class="muted">${A("Ҳамаи молҳо нест карда мешаванд. Барои ин пароли махсус лозим аст.", "Все товары будут удалены. Нужен специальный пароль.")}</p>
+      <button class="btn ghost red" data-a="wipe">🗑 ${A("Ҳамаи молҳоро нест кардан", "Удалить все товары")}</button></div>
     <button class="btn ghost" data-a="reset">↺ ${A("Молҳоро ба ҳолати аввал баргардонидан", "Сбросить товары к исходным")}</button>`;
   }
 
@@ -139,7 +142,7 @@
         <small class="hint">💡 ${A("«Нархи кӯҳна» — нархи пеш аз тахфиф. Агар пур кунед, дар мағоза хат зада мешавад ва нишони «−20%» пайдо мешавад.", "«Старая цена» — цена до скидки. Если заполнить, она будет зачёркнута и появится значок «−20%».")}</small>
         <div class="row2"><label class="fl">${A("Қолдиқ", "Остаток")}<input id="e_stock" type="number" value="${p.stock}"></label>
           <label class="fl">${A("Категория", "Категория")}<select id="e_cat">${cats.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${L(c.name.m || c.name.w)}</option>`).join("")}</select></label></div>
-        <div class="fl">${A("Барои кӣ", "Для кого")}<div class="pays"><button class="pay ${p.gender.includes("w") ? "on" : ""}" data-a="g:w">👩 ${A("Занона", "Женская")}</button><button class="pay ${p.gender.includes("m") ? "on" : ""}" data-a="g:m">👨 ${A("Мардона", "Мужская")}</button></div></div>
+        <div class="fl">${A("Барои кӣ", "Для кого")}<div class="pays"><button class="pay gbtn ${p.gender.includes("w") ? "on" : ""}" data-a="g:w">${window.LN_GI.w} ${A("Занона", "Женская")}</button><button class="pay gbtn ${p.gender.includes("m") ? "on" : ""}" data-a="g:m">${window.LN_GI.m} ${A("Мардона", "Мужская")}</button></div></div>
         <label class="fl">${A("Андозаҳо (бо вергул)", "Размеры (через запятую)")}<input id="e_sizes" value="${esc(p.sizes.join(", "))}"></label>
         <div class="fl">${A("Рангҳо", "Цвета")}<div class="colors">${p.colors.map((c, k) => `<span class="cpick"><button class="sw" style="background:${c}" data-a="cset:${k}"></button><input type="hidden" value="${c}" data-ci="${k}"><button class="x" data-a="cdel:${k}">✕</button></span>`).join("")}<button class="clr addc" data-a="cadd">＋</button></div><small class="hint">${A("Ранги дилхоҳро аз палитра интихоб кунед.", "Выберите нужный цвет из палитры.")}</small></div>
         <label class="fl">${A("Тавсиф", "Описание")}<textarea id="e_desc" rows="2">${esc(L(p.desc))}</textarea></label>
@@ -203,6 +206,20 @@
       Object.assign(S, cfg); store.set("shopcfg", cfg); return toast(A("Захира шуд ✓", "Сохранено ✓"));
     }
     if (cmd === "bc") { const v = document.querySelector("#bc").value.trim(); if (v) { toast(A("Паём фиристода шуд ✓ (намуна)", "Отправлено ✓ (демо)")); document.querySelector("#bc").value = ""; } return; }
+    if (cmd === "wipe") {
+      const m = sheet(`<h3>🗑 ${A("Ҳамаи молҳоро нест кардан?", "Удалить все товары?")}</h3>
+        <p class="muted">${A("Ин амалро бекор кардан мумкин нест. Пароли нест карданро ворид кунед.", "Это действие нельзя отменить. Введите пароль удаления.")}</p>
+        <input id="wp" type="password" inputmode="numeric" placeholder="${A("Пароли нест кардан", "Пароль удаления")}" autocomplete="off">
+        <p class="muted">${A("Намуна: парол", "Демо: пароль")} <b>${S.wipePin}</b></p>
+        <div class="row2"><button class="btn ghost" id="wc">${A("Бекор", "Отмена")}</button><button class="btn redbg" id="wok">${A("Нест кардан", "Удалить")}</button></div>`);
+      m.querySelector("#wc").onclick = () => m.remove();
+      m.querySelector("#wok").onclick = () => {
+        const inp = m.querySelector("#wp");
+        if (inp.value !== S.wipePin) { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); return toast(A("Парол нодуруст", "Неверный пароль")); }
+        setP(LN.P.map(p => ({ ...p, deleted: true, hidden: true }))); m.remove(); toast(A("Ҳамаи молҳо нест карда шуданд", "Все товары удалены")); state.atab = "prods"; LN.go("admin");
+      };
+      return;
+    }
     if (cmd === "reset") { localStorage.removeItem("ln_products"); localStorage.removeItem("ln_shopcfg"); location.reload(); }
   });
   app.addEventListener("change", e => {

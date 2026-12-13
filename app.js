@@ -52,6 +52,13 @@
     document.body.appendChild(m); return m;
   }
 
+  // Jins ikonkalari (chiziqli SVG)
+  const GI = {
+    w: `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3l1.5 3h3L15 3"/><path d="M10.5 6L8 10.5l2 1L8.5 21h7L14 11.5l2-1L13.5 6"/></svg>`,
+    m: `<svg class="gi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3l4 3 4-3 4 3-2 4h-2v11H8V10H6L4 6z"/><path d="M12 6l-1 3 1 4 1-4z"/></svg>`
+  };
+  window.LN_GI = GI;
+
   // ---------- components ----------
   const pct = p => Math.round((1 - p.price / p.old) * 100);
   const priceHtml = p => `<b>${money(p.price)}</b>${p.old ? ` <s>${money(p.old)}</s>` : ""}`;
@@ -82,10 +89,10 @@
     return `
       <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span><span>🔥 ${t("sale")} −${S.sale.percent}%</span>`).join("")}</div></div>
       <header class="top">
-        <div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div>
+        <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div></div>
         <div class="hbtns"><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
       </header>
-      <div class="seg">${G.map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>
+      <div class="seg">${G.map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${GI[x.id]}${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>
       <div class="banner ${state.gender}">
         <img src="${g.banner}" alt="">
         <div class="bt"><span class="pill">${t("sale")} −${S.sale.percent}%</span><h2>${t("saleText", { p: S.sale.percent })}</h2>
@@ -207,7 +214,7 @@
     const sw = (k, on) => `<label class="tgl"><span>${t(k)}</span><input type="checkbox" data-notif="${k}" ${on ? "checked" : ""}><i></i></label>`;
     return `
       <h2 class="ttl">${t("settings")}</h2>
-      <div class="pcard"><div class="ava">${(name[0] || "?").toUpperCase()}</div><div><b>${name}</b><div class="muted">${state.profile.phone || "+992 ..."}</div></div>
+      <div class="pcard"><img class="pclogo" src="img/logo.png" alt=""><div class="ava">${(name[0] || "?").toUpperCase()}</div><div><b>${name}</b><div class="muted">${state.profile.phone || "+992 ..."}</div></div>
         <div class="bon"><small>${t("bonus")}</small><b>${state.bonus}</b><small>${t("points")}</small></div></div>
       <div class="group">
         <div class="row"><span>🌐 ${t("lang")}</span><div class="mseg"><button class="${state.lang === "tg" ? "on" : ""}" data-setlang="tg">Тоҷикӣ</button><button class="${state.lang === "ru" ? "on" : ""}" data-setlang="ru">Русский</button></div></div>
