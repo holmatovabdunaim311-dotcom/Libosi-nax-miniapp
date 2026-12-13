@@ -144,7 +144,13 @@
           <label class="fl">${A("Категория", "Категория")}<select id="e_cat">${cats.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${L(c.name.m || c.name.w)}</option>`).join("")}</select></label></div>
         <div class="fl">${A("Барои кӣ", "Для кого")}<div class="pays"><button class="pay gbtn ${p.gender.includes("w") ? "on" : ""}" data-a="g:w">${window.LN_GI.w} ${A("Занона", "Женская")}</button><button class="pay gbtn ${p.gender.includes("m") ? "on" : ""}" data-a="g:m">${window.LN_GI.m} ${A("Мардона", "Мужская")}</button></div></div>
         <label class="fl">${A("Андозаҳо (бо вергул)", "Размеры (через запятую)")}<input id="e_sizes" value="${esc(p.sizes.join(", "))}"></label>
-        <div class="fl">${A("Рангҳо", "Цвета")}<div class="colors">${p.colors.map((c, k) => `<span class="cpick"><button class="sw" style="background:${c}" data-a="cset:${k}"></button><input type="hidden" value="${c}" data-ci="${k}"><button class="x" data-a="cdel:${k}">✕</button></span>`).join("")}<button class="clr addc" data-a="cadd">＋</button></div><small class="hint">${A("Ранги дилхоҳро аз палитра интихоб кунед.", "Выберите нужный цвет из палитры.")}</small></div>
+        <div class="fl">${A("Рангҳо", "Цвета")}<div class="crows">${p.colors.map((c, k) => { const ci = (p.colorImgs || {})[c]; return `<div class="crow">
+            <span class="cpick"><button class="sw" style="background:${c}" data-a="cset:${k}"></button><input type="hidden" value="${c}" data-ci="${k}"></span>
+            <label class="cimg">${ci ? `<img src="${ci}" alt="">` : `<span>📷</span>`}<input type="file" accept="image/*" data-cfile="${c}"></label>
+            <small class="f1">${ci ? A("Сурати ин ранг ✓", "Фото цвета ✓") : (k === 0 ? A("Сурати асосӣ истифода мешавад", "Используется основное фото") : A("Сурати ин рангро илова кунед", "Добавьте фото этого цвета"))}</small>
+            <button class="x2" data-a="cdel:${k}">✕</button></div>`; }).join("")}
+          <button class="btn ghost sm" data-a="cadd">＋ ${A("Ранг илова кардан", "Добавить цвет")}</button></div>
+          <small class="hint">${A("Ҳар ранг бо сурати худ: 📷-ро пахш кунед. Агар сурат набошад, сурати асосӣ нишон дода мешавад.", "Для каждого цвета можно загрузить своё фото (📷). Без фото показывается основное.")}</small></div>
         <label class="fl">${A("Тавсиф", "Описание")}<textarea id="e_desc" rows="2">${esc(L(p.desc))}</textarea></label>
         <label class="tgl"><span>⭐ ${A("Хит", "Хит")}<small class="muted">${A("Дар қатори «Хитҳои фурӯш» нишон дода мешавад", "Показывается в ряду «Хиты продаж»")}</small></span><input type="checkbox" id="e_hit" ${p.hit ? "checked" : ""}><i></i></label>
         <label class="tgl"><span>🆕 NEW<small class="muted">${A("Нишони «NEW» ва дар қатори «Навҳо»", "Значок «NEW» и ряд «Новинки»")}</small></span><input type="checkbox" id="e_new" ${p.isNew ? "checked" : ""}><i></i></label>
@@ -190,8 +196,8 @@
     if (cmd === "back") { state.atab = "prods"; return LN.go("admin"); }
     if (cmd === "g") { readForm(); const g = state.aedit.gender; state.aedit.gender = g.includes(x) ? (g.length > 1 ? g.filter(v => v !== x) : g) : [...g, x]; return LN.render(); }
     if (cmd === "cadd") { readForm(); return pickColor(c => { state.aedit.colors.push(c); LN.render(); }); }
-    if (cmd === "cset") { readForm(); return pickColor(c => { state.aedit.colors[+x] = c; LN.render(); }); }
-    if (cmd === "cdel") { e.preventDefault(); readForm(); if (state.aedit.colors.length > 1) state.aedit.colors.splice(+x, 1); return LN.render(); }
+    if (cmd === "cset") { readForm(); return pickColor(c => { const p = state.aedit, old = p.colors[+x]; p.colors[+x] = c; if (p.colorImgs && p.colorImgs[old]) { p.colorImgs[c] = p.colorImgs[old]; delete p.colorImgs[old]; } LN.render(); }); }
+    if (cmd === "cdel") { e.preventDefault(); readForm(); const p = state.aedit; if (p.colors.length > 1) { const [c] = p.colors.splice(+x, 1); if (p.colorImgs) delete p.colorImgs[c]; } return LN.render(); }
     if (cmd === "save") {
       readForm(); const p = state.aedit;
       if (!p.name.tg || !p.price || !p.img) return toast(A("Ном, нарх ва суратро пур кунед", "Заполните название, цену и фото"));
@@ -225,6 +231,7 @@
   app.addEventListener("change", e => {
     const v = e.target.dataset.a2;
     if (v && v.startsWith("vis:")) { const id = +v.split(":")[1]; setP(LN.P.map(p => p.id === id ? { ...p, hidden: !e.target.checked } : p)); return LN.render(); }
+    if (e.target.dataset.cfile && e.target.files[0]) { const c = e.target.dataset.cfile; return resize(e.target.files[0], url => { readForm(); const p = state.aedit; p.colorImgs = { ...(p.colorImgs || {}), [c]: url }; LN.render(); }); }
     if (e.target.id === "e_file" && e.target.files[0]) resize(e.target.files[0], url => { readForm(); state.aedit.img = url; if (state.aedit.gallery) state.aedit.gallery[0] = url; LN.render(); });
   });
   app.addEventListener("input", e => {

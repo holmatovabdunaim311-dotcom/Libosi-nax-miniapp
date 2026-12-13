@@ -233,3 +233,9 @@ main.admin,main.aedit{padding-top:10px}
 .hs{scroll-behavior:auto;contain:content}
 .card{will-change:transform;transform:translateZ(0)}
 .hits .card{box-shadow:0 3px 12px rgba(60,40,20,.07)}
+.crows{display:flex;flex-direction:column;gap:8px}
+.crow{display:flex;align-items:center;gap:10px;background:var(--card2);border-radius:14px;padding:8px 10px}
+.crow small{color:var(--mut);font-weight:500;font-size:12px}
+.cimg{width:46px;height:46px;border-radius:10px;background:var(--card);display:grid;place-items:center;overflow:hidden;cursor:pointer;border:1px dashed var(--line);flex:none}
+.cimg img{width:100%;height:100%;object-fit:cover}.cimg input{display:none}
+.x2{color:var(--mut);padding:6px}
