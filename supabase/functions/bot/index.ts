@@ -86,10 +86,21 @@ Deno.serve(async (req) => {
       await tg("setWebhook", { url: fn, secret_token: shop.hook_secret, allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
       await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Каталог", web_app: { url: shop.app_url } } });
       await tg("setMyCommands", { commands: [{ command: "start", description: "Оғоз / Начать" }] });
-      await tg("setMyDescription", { description: `🛍 ${name} — мағозаи либос дар Telegram.\nКаталог, андоза, ранг ва фармоиш бо як ангушт. Тугмаи «Каталог»-ро пахш кунед.` });
-      await tg("setMyShortDescription", { short_description: `${name}: либосҳои занона ва мардона. Фармоиш дар Telegram.` });
-      await q("kv", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ shop: shopId, key: "_botinfo", value: me.ok ? { username: me.result.username, name: me.result.first_name } : { error: me.description } }) });
-      return ok(me);
+      await tg("setMyDescription", { description: `🛍 ${name} — мағозаи либос дар Telegram\n\n👗 Коллексияҳои нав ҳар ҳафта\n📏 Андоза ва ранги дилхоҳ\n🚚 Расонидан ба хона\n🎁 Бонус барои ҳар харид\n\n«Оғоз»-ро пахш кунед ва каталогро кушоед 👇` });
+      await tg("setMyShortDescription", { short_description: `${name} — либосҳои нав бо фармоиш дар Telegram. Каталог: тугмаи «Каталог» 👇` });
+      // Bot avatari (Bot API setMyProfilePhoto): logotip mini app saytidan olinadi
+      let photo: unknown = null;
+      try {
+        const img = await fetch(new URL("img/bot_avatar.jpg", shop.app_url).href);
+        if (img.ok) {
+          const fd = new FormData();
+          fd.append("photo", JSON.stringify({ type: "static", photo: "attach://ava" }));
+          fd.append("ava", new Blob([await img.arrayBuffer()], { type: "image/jpeg" }), "avatar.jpg");
+          photo = await (await fetch(`https://api.telegram.org/bot${shop.bot_token}/setMyProfilePhoto`, { method: "POST", body: fd })).json();
+        }
+      } catch (e) { photo = { error: String(e) }; }
+      await q("kv", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ shop: shopId, key: "_botinfo", value: me.ok ? { username: me.result.username, name: me.result.first_name, photo } : { error: me.description } }) });
+      return ok({ me, photo });
     }
     const o = (await q(`orders?id=eq.${encodeURIComponent(body.id)}&shop=eq.${encodeURIComponent(shopId)}&select=*`))?.[0];
     if (!o) return ok({ ok: false });
@@ -126,8 +137,23 @@ Deno.serve(async (req) => {
       // botga yozgan har kim rassilka ro'yxatiga tushadi (qayta yozsa blok olib tashlanadi)
       if (m.chat?.type === "private") await q("customers?on_conflict=shop,tg_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ shop: shopId, tg_id: m.from.id, name: [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 80), username: m.from.username || null, blocked: false }) });
-      await tg("sendMessage", { chat_id: m.chat.id, text: `Салом${first ? ", " + first : ""}! 👋\nХуш омадед ба ${name}.\n\n👗 Либосҳои нав, андоза ва рангҳо\n🚚 Расонидан дар шаҳр\n🎁 Бонус барои ҳар харид\n\nКаталогро кушоед ва фармоиш диҳед 👇`, reply_markup: appBtn() });
+      const caption = `Салом${first ? ", " + first : ""}! 👋\nХуш омадед ба <b>${name}</b>.\n\n👗 Либосҳои нав, андоза ва рангҳо\n🚚 Расонидан ба хона\n🎁 Бонус барои ҳар харид\n\nКаталогро кушоед ва фармоиш диҳед 👇`;
+      const kb = { inline_keyboard: [
+        [{ text: "🛍 Каталогро кушодан", web_app: { url: shop.app_url } }],
+        [{ text: "📦 Фармоишҳои ман", web_app: { url: shop.app_url.split("#")[0] + "#orders" } }, { text: "📞 Тамос", callback_data: "contact" }]] };
+      const r = await tg("sendPhoto", { chat_id: m.chat.id, photo: new URL("img/bot_welcome.jpg", shop.app_url).href, caption, parse_mode: "HTML", reply_markup: kb });
+      if (!r.ok) await tg("sendMessage", { chat_id: m.chat.id, text: caption, parse_mode: "HTML", reply_markup: kb });
     }
+  }
+  if (cb && cb.data === "contact") {
+    const cfg = (await q(`kv?shop=eq.${encodeURIComponent(shopId)}&key=eq.shopcfg&select=value`))?.[0]?.value || {};
+    const rows: unknown[][] = [];
+    if (cfg.sellerUsername) rows.push([{ text: "✈️ Ба фурӯшанда навиштан", url: `https://t.me/${cfg.sellerUsername}` }]);
+    if (cfg.whatsapp) rows.push([{ text: "💬 WhatsApp", url: `https://wa.me/${cfg.whatsapp}` }]);
+    if (cfg.instagram) rows.push([{ text: "📸 Instagram", url: `https://instagram.com/${cfg.instagram}` }]);
+    await tg("answerCallbackQuery", { callback_query_id: cb.id });
+    await tg("sendMessage", { chat_id: cb.message.chat.id, text: `📞 ${name}${cfg.phone ? `\nТелефон: ${cfg.phone}` : ""}\n\nСаволҳо доред? Ба мо нависед, зуд ҷавоб медиҳем.`, reply_markup: { inline_keyboard: rows } });
+    return ok();
   }
   if (cb && typeof cb.data === "string" && cb.data.startsWith("st:")) {
     if (cb.message?.chat?.id !== shop.seller_chat) { await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "⛔" }); return ok(); }

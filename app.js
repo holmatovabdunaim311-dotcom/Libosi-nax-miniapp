@@ -479,6 +479,8 @@
     state, store, views, render, go, t, L, money, toast, sheet, save, byId, orderStatus, setS: cfg => Object.assign(S, cfg), cats, Gs, defaultStories: () => DEF_STORIES,
     get P() { return P; }, set P(v) { P = v; store.set("products", v); }
   };
+  // Botdagi «Фармоишҳои ман» tugmasi: ...#orders yoki startapp=orders
+  { const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || location.hash.slice(1); if (sp && views[sp] && ["orders", "favs", "cart"].includes(sp)) state.view = sp; }
   applyTheme(); render();
 
   // ---------- server sinxron ----------

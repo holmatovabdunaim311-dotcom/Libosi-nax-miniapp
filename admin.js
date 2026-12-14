@@ -23,7 +23,7 @@
   }
   // Do'kon sozlamasini (shopcfg) qisman yangilab serverga saqlash
   function saveCfg(patch) {
-    const full = { ...store.get("shopcfg", {}), ...patch };
+    const full = { ...store.get("shopcfg", {}), sellerUsername: S.sellerUsername, phone: S.phone, whatsapp: S.whatsapp, instagram: S.instagram, ...patch };
     Object.assign(S, patch); store.set("shopcfg", full);
     if (DB.on) DB.rpc("admin_set", { p_pin: pin(), p_key: "shopcfg", p_value: full }).catch(errT);
   }
