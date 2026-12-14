@@ -330,3 +330,4 @@ body{padding-top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-
 .bcimg button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:#d1495b;color:#fff;font-size:12px}
 .btn.sm2{font-size:13px;padding:10px;margin:8px 0}
 .bcres{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2,rgba(0,0,0,.05));font-size:13.5px}
+.pwd2{margin:10px 0 6px}.pwd2 summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted,#888);padding:6px 0}.form input[type=password]{width:100%}

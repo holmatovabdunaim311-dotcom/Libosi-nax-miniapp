@@ -54,7 +54,7 @@
     if (sessionStorage.getItem("ln_admin") === "1") { loadSrv(); return LN.go("admin"); }
     const m = sheet(`<h3>🔐 ${A("Воридшавӣ ба панели админ", "Вход в админ-панель")}</h3>
       <input id="pin" type="password" inputmode="numeric" placeholder="${A("Парол", "Пароль")}" autocomplete="off">
-      <p class="muted">${A("Намуна барои нишон додан: парол", "Для демонстрации: пароль")} <b>1234</b></p>
+      ${S.demo ? `<p class="muted">${A("Намуна барои нишон додан: парол", "Для демонстрации: пароль")} <b>${esc(S.adminPin)}</b></p>` : ""}
       <button class="btn" id="go">${A("Ворид шудан", "Войти")}</button>`);
     const inp = m.querySelector("#pin"); setTimeout(() => inp.focus(), 300);
     const bad = () => { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); toast(A("Парол нодуруст", "Неверный пароль")); };
@@ -273,6 +273,16 @@
       <div class="row2"><button class="btn ghost" data-a="bc:test">👁 ${A("Санҷиш ба худам", "Тест себе")}</button><button class="btn" data-a="bc:all">✈️ ${A("Ба ҳама фиристодан", "Отправить всем")}</button></div>
       <small class="hint">${A("Паём бо тугмаи «Каталогро кушодан» меравад. Мизоҷоне, ки ботро бастаанд, худкор хориҷ мешаванд. Аввал «Санҷиш ба худам»-ро пахш кунед.", "Сообщение уйдёт с кнопкой «Открыть каталог». Заблокировавшие бота исключаются автоматически. Сначала нажмите «Тест себе».")}</small>
       ${state.bcRes ? `<p class="bcres">${state.bcRes}</p>` : ""}</div>
+    <div class="acard form"><h4>🔐 ${A("Иваз кардани парол", "Смена пароля")}</h4>
+      <p class="muted">${A("Пароли даромад ба панели идора. Ҳамин парол барои /admin дар бот ҳам кор мекунад.", "Пароль входа в админ-панель. Он же работает для /admin в боте.")}</p>
+      <input id="pw_old" type="password" inputmode="numeric" autocomplete="off" placeholder="${A("Пароли ҳозира", "Текущий пароль")}">
+      <div class="row2"><input id="pw_new" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Пароли нав", "Новый пароль")}"><input id="pw_new2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Боз як бор", "Ещё раз")}"></div>
+      <button class="btn" data-a="setpin:admin">💾 ${A("Паролро иваз кардан", "Сменить пароль")}</button>
+      <details class="pwd2"><summary>${A("Пароли нест кардани ҳамаи молҳо", "Пароль удаления всех товаров")}</summary>
+        <input id="pw_wold" type="password" inputmode="numeric" autocomplete="off" placeholder="${A("Пароли нест кардани ҳозира", "Текущий пароль удаления")}">
+        <div class="row2"><input id="pw_wnew" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Пароли нав", "Новый пароль")}"><input id="pw_wnew2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Боз як бор", "Ещё раз")}"></div>
+        <button class="btn ghost" data-a="setpin:wipe">💾 ${A("Иваз кардан", "Сменить")}</button></details>
+      <small class="hint">${A("Ақаллан 4 рақам ё ҳарф. Паролро ба касе нагӯед.", "Минимум 4 символа. Никому не сообщайте пароль.")}</small></div>
     <div class="acard danger"><h4>⚠️ ${A("Минтақаи хатарнок", "Опасная зона")}</h4>
       <p class="muted">${A("Ҳамаи молҳо нест карда мешаванд. Барои ин пароли махсус лозим аст.", "Все товары будут удалены. Нужен специальный пароль.")}</p>
       <button class="btn ghost red" data-a="wipe">🗑 ${A("Ҳамаи молҳоро нест кардан", "Удалить все товары")}</button></div>
@@ -385,6 +395,20 @@
       saveCfg({ sale: { ...S.sale, on: $("#s_son").checked, percent: Math.max(0, Math.min(90, +$("#s_sale").value || 0)), end } });
       toast(A("Захира шуд ✓", "Сохранено ✓")); return LN.render();
     }
+    if (cmd === "setpin") {
+      const v = id => (document.querySelector(id) || {}).value || "", W = x === "wipe";
+      const nw = v(W ? "#pw_wnew" : "#pw_new"), nw2 = v(W ? "#pw_wnew2" : "#pw_new2"), old = v(W ? "#pw_wold" : "#pw_old");
+      if (!old) return toast(A("Пароли ҳозираро нависед", "Введите текущий пароль"));
+      if (nw.length < 4) return toast(A("Пароли нав ақаллан 4 аломат", "Новый пароль минимум 4 символа"));
+      if (nw !== nw2) return toast(A("Паролҳои нав мувофиқ нестанд", "Новые пароли не совпадают"));
+      if (!W && old !== pin()) return toast(A("Пароли ҳозира нодуруст", "Неверный текущий пароль"));
+      if (!DB.on) return toast(A("Барои иваз кардани парол сервер лозим аст", "Для смены пароля нужен сервер"));
+      return DB.rpc("admin_set_pin", { p_pin: pin(), p_new: nw, p_kind: W ? "wipe" : "admin", p_old_wipe: W ? old : null }).then(() => {
+        if (!W) sessionStorage.setItem("ln_apin", nw);
+        if (S.demo) saveCfg({ demo: false }); // haqiqiy parol qo'yildi — namuna parol endi ko'rsatilmaydi
+        toast(A("Парол иваз шуд ✓", "Пароль изменён ✓")); LN.render();
+      }).catch(e => toast(/wipe/.test(String(e)) ? A("Пароли нест кардани ҳозира нодуруст", "Неверный текущий пароль удаления") : A("Хато, дубора кӯшиш кунед", "Ошибка, попробуйте ещё раз")));
+    }
     if (cmd === "cedit") return catSheet(x);
     if (cmd === "cup") { const l = cats(); [l[+x - 1], l[+x]] = [l[+x], l[+x - 1]]; saveCfg({ cats: l }); return LN.render(); }
     if (cmd === "cdelc") {
@@ -427,7 +451,7 @@
       const m = sheet(`<h3>🗑 ${A("Ҳамаи молҳоро нест кардан?", "Удалить все товары?")}</h3>
         <p class="muted">${A("Ин амалро бекор кардан мумкин нест. Пароли нест карданро ворид кунед.", "Это действие нельзя отменить. Введите пароль удаления.")}</p>
         <input id="wp" type="password" inputmode="numeric" placeholder="${A("Пароли нест кардан", "Пароль удаления")}" autocomplete="off">
-        <p class="muted">${A("Намуна: парол", "Демо: пароль")} <b>${S.wipePin}</b></p>
+        ${S.demo ? `<p class="muted">${A("Намуна: парол", "Демо: пароль")} <b>${esc(S.wipePin)}</b></p>` : ""}
         <div class="row2"><button class="btn ghost" id="wc">${A("Бекор", "Отмена")}</button><button class="btn redbg" id="wok">${A("Нест кардан", "Удалить")}</button></div>`);
       m.querySelector("#wc").onclick = () => m.remove();
       m.querySelector("#wok").onclick = () => {

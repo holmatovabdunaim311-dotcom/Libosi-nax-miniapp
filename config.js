@@ -16,6 +16,7 @@ window.SHOP = {
   promoCodes: { "NAV10": 10, "SALOM": 5 },
   payments: ["cash", "alif", "dc", "milli"],
   defaultLang: "tg",
+  demo: true,                 // namuna: kirish oynasida parol ko'rsatiladi. Mijoz do'koni uchun false
   adminPin: "1234",           // admin panel paroli (namuna)
   wipePin: "4321",            // hamma tovarni o'chirish paroli (alohida)
 
