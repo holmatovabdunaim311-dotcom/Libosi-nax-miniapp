@@ -8,14 +8,31 @@ async function q(path: string, init: RequestInit = {}) {
   const t = await r.text(); return t ? JSON.parse(t) : null;
 }
 const ST = ["Қабул шуд ✅", "Омода мешавад 📦", "Дар роҳ 🚚", "Расонида шуд 🎉"];
-const ok = (b: unknown = { ok: true }) => new Response(JSON.stringify(b), { headers: { "Content-Type": "application/json" } });
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const ok = (b: unknown = { ok: true }, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json", ...CORS } });
+const EXT: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   const url = new URL(req.url), shopId = url.searchParams.get("shop") || "";
   if (url.searchParams.has("diag")) return ok({ env: Object.keys(Deno.env.toObject()).filter(k => k.startsWith("SUPABASE")), key: !!KEY });
   const rows = await q(`shops?shop=eq.${encodeURIComponent(shopId)}&select=*`);
   const shop = rows && rows[0];
-  if (!shop || !shop.bot_token) return new Response("no shop", { status: 404 });
+  if (!shop) return ok({ error: "no shop" }, 404);
+
+  // ---- admin: rasm/video yuklash uchun bir martalik havola (PIN bilan) ----
+  if (url.searchParams.has("sign")) {
+    const b = await req.json().catch(() => ({}));
+    if (!b.pin || b.pin !== shop.admin_pin) return ok({ error: "pin" }, 403);
+    const ext = String(b.ext || "").toLowerCase();
+    if (!EXT[ext]) return ok({ error: "type" }, 400);
+    const path = `${shopId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+    const r = await fetch(`${SB}/storage/v1/object/upload/sign/media/${path}`, { method: "POST", headers: H, body: "{}" });
+    const j = await r.json();
+    if (!j.url) return ok({ error: "sign", detail: j }, 500);
+    return ok({ upload: `${SB}/storage/v1${j.url}`, public: `${SB}/storage/v1/object/public/media/${path}`, type: EXT[ext] });
+  }
+  if (!shop.bot_token) return ok({ error: "no bot" }, 404);
   const tg = async (method: string, params: unknown) => {
     const r = await fetch(`https://api.telegram.org/bot${shop.bot_token}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(params) });
     return r.json();

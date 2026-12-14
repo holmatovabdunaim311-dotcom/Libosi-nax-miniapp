@@ -16,6 +16,7 @@
     Promise.all([DB.rpc("admin_orders", { p_pin: pin() }), DB.rpc("admin_customers", { p_pin: pin() })]).then(([o, c]) => {
       state.srvOrders = (o || []).map(x => ({ ...x, id: +x.id, status: x.status == null ? null : +x.status })).reverse();
       state.srvCust = c || []; state.srvAt = Date.now();
+      if (LN.kvHasProducts === false) { LN.kvHasProducts = true; DB.rpc("admin_set", { p_pin: pin(), p_key: "products", p_value: LN.P }).catch(() => {}); }
       if (["admin"].includes(state.view)) LN.render();
     }).catch(errT);
   }
@@ -197,7 +198,15 @@
     return `
       <div class="ahead"><button class="iconb" data-a="back">←</button><h2>${isNew ? A("Моли нав", "Новый товар") : A("Таҳрир", "Редактирование")}</h2><span></span></div>
       <div class="acard form">
-        <label class="photo"><img id="e_img" src="${p.img || ""}" alt="" ${p.img ? "" : "hidden"}><span>${p.img ? "" : "📷 "}${A("Сурат илова кардан", "Добавить фото")}</span><input type="file" accept="image/*" id="e_file"></label>
+        <label class="photo"><img id="e_img" src="${p.img || ""}" alt="" ${p.img ? "" : "hidden"}><span>${p.img ? "" : "📷 "}${A("Сурати асосӣ", "Главное фото")}</span><input type="file" accept="image/*,.heic,.heif" id="e_file"></label>
+        <small class="hint">📷 JPG, PNG, WebP, HEIC. ${A("Баъд аз интихоб ҷои лозимиро бурида мегиред.", "После выбора можно обрезать нужную часть.")}</small>
+        <div class="fl">${A("Суратҳои иловагӣ", "Доп. фото")} <small class="muted">(${A("дар саҳифаи мол варақ мезананд", "листаются на странице товара")})</small>
+          <div class="gthumbs">${(p.gallery || []).slice(1).map((u, k) => `<div class="gt"><img src="${u}" alt=""><button data-a="gdel:${k + 1}">✕</button></div>`).join("")}
+            ${(p.gallery || []).length < 8 ? `<label class="gadd">＋<input type="file" accept="image/*,.heic,.heif" data-gadd></label>` : ""}</div></div>
+        <div class="fl">🎬 ${A("Видеои мол", "Видео товара")} <small class="muted">(MP4/MOV, ${A("то 50 МБ", "до 50 МБ")})</small>
+          ${p.video ? `<div class="vbox"><video src="${p.video}" muted playsinline controls preload="metadata"></video><button data-a="vdel">✕ ${A("Нест", "Удалить")}</button></div>`
+            : `<label class="btn ghost sm" style="display:block;text-align:center;cursor:pointer">＋ ${A("Видео илова кардан", "Добавить видео")}<input type="file" accept="video/mp4,video/quicktime,video/webm,.mov,.mp4" data-vadd hidden></label>`}
+          <small class="hint">${A("Видео пас аз суратҳо меояд: харидор варақ зада мебинад. 10–30 сония беҳтар аст.", "Видео идёт после фото: покупатель листает и смотрит. Лучше 10–30 секунд.")}</small></div>
         <label class="fl">${A("Ном (тоҷикӣ)", "Название (тадж.)")}<input id="e_ntg" value="${esc(p.name.tg)}"></label>
         <label class="fl">${A("Ном (русӣ)", "Название (рус.)")}<input id="e_nru" value="${esc(p.name.ru)}"></label>
         <div class="row2"><label class="fl">${A("Нарх", "Цена")}<input id="e_price" type="number" value="${p.price || ""}"></label><label class="fl">${A("Нархи кӯҳна", "Старая цена")}<input id="e_old" type="number" placeholder="${A("ихтиёрӣ", "необяз.")}" value="${p.old || ""}"></label></div>
@@ -234,15 +243,6 @@
     const d = $("#e_desc").value.trim(); p.desc = { ...p.desc, [state.lang]: d }; if (!p.desc.tg) p.desc.tg = d; if (!p.desc.ru) p.desc.ru = d;
     p.hit = $("#e_hit").checked; p.isNew = $("#e_new").checked;
   }
-  function resize(file, cb) {
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {
-      const s = Math.min(img.width, img.height), cv = document.createElement("canvas"); cv.width = cv.height = 640;
-      cv.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 640, 640);
-      cb(cv.toDataURL("image/jpeg", 0.8)); URL.revokeObjectURL(url);
-    };
-    img.src = url;
-  }
 
   // ---------- events ----------
   const app = document.getElementById("app");
@@ -275,6 +275,8 @@
     if (cmd === "g") { readForm(); const g = state.aedit.gender; state.aedit.gender = g.includes(x) ? (g.length > 1 ? g.filter(v => v !== x) : g) : [...g, x]; return LN.render(); }
     if (cmd === "cadd") { readForm(); return pickColor(c => { state.aedit.colors.push(c); LN.render(); }); }
     if (cmd === "cset") { readForm(); return pickColor(c => { const p = state.aedit, old = p.colors[+x]; p.colors[+x] = c; if (p.colorImgs && p.colorImgs[old]) { p.colorImgs[c] = p.colorImgs[old]; delete p.colorImgs[old]; } LN.render(); }); }
+    if (cmd === "gdel") { e.preventDefault(); readForm(); state.aedit.gallery.splice(+x, 1); return LN.render(); }
+    if (cmd === "vdel") { e.preventDefault(); readForm(); delete state.aedit.video; return LN.render(); }
     if (cmd === "cdel") { e.preventDefault(); readForm(); const p = state.aedit; if (p.colors.length > 1) { const [c] = p.colors.splice(+x, 1); if (p.colorImgs) delete p.colorImgs[c]; } return LN.render(); }
     if (cmd === "save") {
       readForm(); const p = state.aedit;
@@ -316,8 +318,12 @@
   app.addEventListener("change", e => {
     const v = e.target.dataset.a2;
     if (v && v.startsWith("vis:")) { const id = +v.split(":")[1]; setP(LN.P.map(p => p.id === id ? { ...p, hidden: !e.target.checked } : p)); return LN.render(); }
-    if (e.target.dataset.cfile && e.target.files[0]) { const c = e.target.dataset.cfile; return resize(e.target.files[0], url => { readForm(); const p = state.aedit; p.colorImgs = { ...(p.colorImgs || {}), [c]: url }; LN.render(); }); }
-    if (e.target.id === "e_file" && e.target.files[0]) resize(e.target.files[0], url => { readForm(); state.aedit.img = url; if (state.aedit.gallery) state.aedit.gallery[0] = url; LN.render(); });
+    const f = e.target.files && e.target.files[0], M = window.LNMedia; if (!f) return;
+    const done = fn => url => { e.target.value = ""; if (!url) return; readForm(); fn(state.aedit, url); LN.render(); };
+    if (e.target.dataset.cfile) { const c = e.target.dataset.cfile; return M.pickImage(f).then(done((p, url) => { p.colorImgs = { ...(p.colorImgs || {}), [c]: url }; })); }
+    if (e.target.id === "e_file") return M.pickImage(f).then(done((p, url) => { p.img = url; p.gallery = [url, ...(p.gallery || []).slice(1)]; }));
+    if ("gadd" in e.target.dataset) return M.pickImage(f).then(done((p, url) => { p.gallery = [p.img || url, ...(p.gallery || []).slice(1), url]; if (!p.img) p.img = url; }));
+    if ("vadd" in e.target.dataset) return M.pickVideo(f).then(done((p, url) => { p.video = url; }));
   });
   app.addEventListener("input", e => {
     if ("aq" in e.target.dataset) { state.aq = e.target.value; const pos = e.target.selectionStart; LN.render(); const s = document.querySelector("[data-aq]"); s.focus(); s.setSelectionRange(pos, pos); }

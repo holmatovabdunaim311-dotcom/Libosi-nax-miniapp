@@ -45,3 +45,10 @@ buyurtma formasi (ism, telefon, manzil, to'lov usuli), buyurtma Telegram'da sotu
 - Sotuvchi botga `/admin <PIN>` yozadi → buyurtmalar shu chatga «Қабул / Рад» va holat tugmalari bilan keladi; mijozga holat xabari boradi.
 - Bot avatari: @BotFather → /setuserpic (logo_512.png).
 - Yangi do'kon: yangi bot token + admin panelda ulash. Funksiya bitta, `?shop=<shopId>` bilan ishlaydi.
+
+## Media (v7)
+- Rasm va videolar Supabase Storage'dagi `media` bucket'iga yuklanadi (bepul: 1 GB joy, fayl 50 MB gacha). SQL: `supabase/media.sql`.
+- Yuklash havolasini `bot` funksiyasi PIN tekshirib beradi (`?sign=1`), kalitlar brauzerga chiqmaydi.
+- Rasm: JPG/PNG/WebP/HEIC (HEIC brauzerda JPG'ga aylantiriladi) → qo'lda kesish → 1080×1080 JPG.
+- Video: MP4/MOV/WebM, 50 MB gacha. iPhone'dagi HEVC .mov ba'zi Android/Windows'da o'ynamasligi mumkin — MP4 (H.264) tavsiya.
+- Buyurtma berilganda serverdagi qoldiq avtomatik kamayadi (place_order).

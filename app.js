@@ -5,7 +5,7 @@
   const S = window.SHOP, C = window.CATEGORIES, G = window.GENDERS;
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem("ln_" + k)); return v === null ? d : v; } catch (e) { return d; } },
-    set(k, v) { localStorage.setItem("ln_" + k, JSON.stringify(v)); }
+    set(k, v) { try { localStorage.setItem("ln_" + k, JSON.stringify(v)); } catch (e) { /* xotira to'lgan: serverdan baribir olinadi */ } }
   };
   // Admin paneldan tahrirlangan tovarlar shu qurilmada saqlanadi (backend ulanganda serverdan olinadi)
   let P = store.get("products", null) || window.PRODUCTS;
@@ -76,6 +76,7 @@
       <div class="ph"><img src="${(p.colorImgs && p.colorImgs[state.cc[p.id]]) || p.img}" alt="" loading="lazy" decoding="async">
         <div class="tags">${p.old ? `<span class="tag sale">−${pct(p)}%</span>` : ""}${p.isNew ? `<span class="tag new">NEW</span>` : ""}</div>
         <button class="fav ${state.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="fav">${state.favs.includes(p.id) ? "♥" : "♡"}</button>
+        ${p.video ? `<span class="vbadge">▶ ${state.lang === "tg" ? "видео" : "видео"}</span>` : ""}
         ${p.stock <= 3 ? `<span class="low">🔥 ${t("left", { n: p.stock })}</span>` : ""}</div>
       <div class="ci"><div class="nm">${L(p.name)}</div><div class="pr">${priceHtml(p)}</div>
         <div class="dots">${p.colors.map((c, k) => `<i data-cdot="${p.id}|${c}" class="${(state.cc[p.id] || p.colors[0]) === c ? "on" : ""}" style="background:${c}"></i>`).join("")}</div></div>
@@ -131,12 +132,15 @@
     const cimg = p.colorImgs && p.colorImgs[state.color];
     const base = p.gallery || [p.img];
     const imgs = cimg ? [cimg, ...base.slice(1)] : base;
+    const slides = imgs.map(i => `<img src="${i}" alt="">`).concat(p.video ? [`<video src="${p.video}" poster="${imgs[0]}" muted playsinline loop controls preload="metadata"></video>`] : []);
+    const nS = slides.length, out = p.stock <= 0;
     const sim = ofGender().filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 6);
     return `
       <div class="pd">
         <div class="gal">
-          <div class="slides" id="slides">${imgs.map(i => `<img src="${i}" alt="">`).join("")}</div>
-          ${imgs.length > 1 ? `<div class="gdots">${imgs.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
+          <div class="slides" id="slides">${slides.join("")}</div>
+          ${nS > 1 ? `<div class="gdots">${slides.map((s, i) => `<i class="${i ? "" : "on"}${s.startsWith("<video") ? " v" : ""}">${s.startsWith("<video") ? "▶" : ""}</i>`).join("")}</div>
+            <button class="garr l" data-garr="-1" aria-label="prev">‹</button><button class="garr r" data-garr="1" aria-label="next">›</button>` : ""}
           <button class="iconb back" data-go="home">←</button>
           <button class="fav big ${state.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}">${state.favs.includes(p.id) ? "♥" : "♡"}</button>
         </div>
@@ -151,7 +155,7 @@
           <div class="perks"><div>🚚 ${t("delivery")}: ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</div><div>🎁 +${Math.round(p.price * 0.03)} ${t("points")}</div></div>
           ${sim.length ? `<div class="sec"><h3>${t("similar")}</h3></div><div class="hits hs">${sim.map(card).join("")}</div>` : ""}
         </div>
-        <div class="buybar"><div><small class="muted">${t("total")}</small><b>${money(p.price)}</b></div><button class="btn" data-add>${t("add")}</button></div>
+        <div class="buybar"><div><small class="muted">${t("total")}</small><b>${money(p.price)}</b></div>${out ? `<button class="btn" disabled style="opacity:.5">${state.lang === "tg" ? "Тамом шуд" : "Нет в наличии"}</button>` : `<button class="btn" data-add>${t("add")}</button>`}</div>
       </div>`;
   }
 
@@ -265,7 +269,10 @@
     if (!fresh) window.scrollTo(0, y);
     app.firstElementChild.classList.toggle("anim", fresh); fresh = false;
     const sl = $("#slides");
-    if (sl) sl.onscroll = () => { const i = Math.round(sl.scrollLeft / sl.clientWidth); document.querySelectorAll(".gdots i").forEach((d, k) => d.classList.toggle("on", k === i)); };
+    if (sl) sl.onscroll = () => {
+      const i = Math.round(sl.scrollLeft / sl.clientWidth); document.querySelectorAll(".gdots i").forEach((d, k) => d.classList.toggle("on", k === i));
+      const v = sl.querySelector("video"); if (v) { const vi = [...sl.children].indexOf(v); if (vi === i) v.play().catch(() => {}); else v.pause(); }
+    };
   }
   const views = { home, product, cart, orders, favs, settings };
   let fresh = true;
@@ -360,6 +367,8 @@
     if (S.orderWebhook) fetch(S.orderWebhook, { method: "POST", body: JSON.stringify({ order: o, text, initData: tg && tg.initData }) }).catch(() => {});
 
     if (DB.on) DB.safe("place_order", { p_id: String(id), p_data: { ...o, text }, p_tg: tgId });
+    P = P.map(p => { const n = o.items.filter(i => i.id === p.id).reduce((s, i) => s + i.qty, 0); return n ? { ...p, stock: Math.max(0, p.stock - n) } : p; });
+    store.set("products", P);
     state.bonus = state.bonus - T.bon + earn;
     state.orders.push(o); state.cart = []; state.promo = 0; state.useBonus = false; save();
     try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
@@ -397,7 +406,7 @@
 
   // ---------- events ----------
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig],[data-more],[data-fs]");
+    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig],[data-more],[data-fs],[data-garr]");
     if (!el) return;
     const d = el.dataset;
     if (d.cdot) { e.stopPropagation(); const [id, c] = d.cdot.split("|"); state.cc[id] = c; haptic(); return render(); }
@@ -428,6 +437,7 @@
     if (d.deladdr) { state.addrs.splice(+d.deladdr, 1); state.addrSel = 0; save(); return render(); }
     if ("ig" in d) return openLink(`https://instagram.com/${S.instagram}`);
     if ("admin" in d) return window.LNAdmin ? window.LNAdmin.open() : null;
+    if (d.garr) { const sl = $("#slides"); return sl.scrollBy({ left: +d.garr * sl.clientWidth, behavior: "smooth" }); }
     if ("more" in d) return moreMenu();
     if ("fs" in d) { haptic(); return toggleFS(); }
     if ("invite" in d) { const url = `https://t.me/share/url?url=${encodeURIComponent(S.appLink || location.href)}&text=${encodeURIComponent(S.name + " — " + L(S.slogan))}`; return tg ? tg.openTelegramLink(url) : window.open(url, "_blank"); }
@@ -461,7 +471,8 @@
     track({ visit: "1", name: tgUser ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") : null, username: tgUser && tgUser.username, lang: tgUser && tgUser.language_code });
     DB.safe("get_kv", {}).then(kv => {
       if (!kv) return;
-      if (Array.isArray(kv.products)) { P = kv.products; store.set("products", P); }
+      window.LN.kvHasProducts = Array.isArray(kv.products);
+      if (window.LN.kvHasProducts) { P = kv.products; store.set("products", P); }
       S._bot = !!kv._bot;
       if (kv.shopcfg) { Object.assign(S, kv.shopcfg); store.set("shopcfg", kv.shopcfg); }
       if (!["aedit"].includes(state.view)) render();
