@@ -45,6 +45,39 @@ Deno.serve(async (req) => {
     : { inline_keyboard: [[1, 2, 3].filter(n => n > st).map(n => ({ text: ST[n], callback_data: `st:${id}:${n}` }))] };
   const body = await req.json().catch(() => ({}));
 
+  // ---- admin: hamma mijozlarga xabar (rassilka). Telegram limiti ~25 xabar/s, bloklaganlar belgilanadi ----
+  if (url.searchParams.has("bc")) {
+    if (!body.pin || body.pin !== shop.admin_pin) return ok({ error: "pin" }, 403);
+    const text = String(body.text || "").trim().slice(0, body.img ? 1000 : 3800);
+    if (!text) return ok({ error: "empty" }, 400);
+    const send = async (chat_id: number) => {
+      for (let i = 0; i < 3; i++) {
+        const params = { chat_id, reply_markup: appBtn("🛍 Каталогро кушодан") };
+        const r = body.img ? await tg("sendPhoto", { ...params, photo: body.img, caption: text }) : await tg("sendMessage", { ...params, text });
+        if (r.ok) return "ok";
+        if (r.error_code === 429) { await new Promise(res => setTimeout(res, ((r.parameters?.retry_after || 1) + 0.5) * 1000)); continue; }
+        if (r.error_code === 403 || /chat not found|deactivated/i.test(r.description || "")) return "blocked";
+        return "fail";
+      }
+      return "fail";
+    };
+    if (body.test) {
+      if (!shop.seller_chat) return ok({ error: "noseller" }, 400);
+      return ok({ test: await send(shop.seller_chat) });
+    }
+    const list: { tg_id: number }[] = (await q(`customers?shop=eq.${encodeURIComponent(shopId)}&blocked=not.is.true&select=tg_id`)) || [];
+    const res = { total: list.length, sent: 0, blocked: 0, failed: 0 }, t0 = Date.now(), gone: number[] = [];
+    for (const c of list) {
+      if (Date.now() - t0 > 130000) { res.failed += list.length - (res.sent + res.blocked + res.failed); break; } // funksiya vaqti chegarasi
+      const r = await send(c.tg_id);
+      if (r === "ok") res.sent++; else if (r === "blocked") { res.blocked++; gone.push(c.tg_id); } else res.failed++;
+      await new Promise(res2 => setTimeout(res2, 45));
+    }
+    if (gone.length) await q(`customers?shop=eq.${encodeURIComponent(shopId)}&tg_id=in.(${gone.join(",")})`, { method: "PATCH", body: JSON.stringify({ blocked: true }) });
+    await q("kv", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ shop: shopId, key: "_lastbc", value: { ...res, at: new Date().toISOString() } }) });
+    return ok(res);
+  }
+
   // ---- bazadan (trigger) yoki admin paneldan kelgan so'rovlar ----
   if (req.headers.get("x-hook") === shop.hook_secret) {
     if (body.type === "setup") {
@@ -90,6 +123,9 @@ Deno.serve(async (req) => {
       } else await tg("sendMessage", { chat_id: m.chat.id, text: "❌ Пароли нодуруст." });
     } else {
       const first = m.from?.first_name || "";
+      // botga yozgan har kim rassilka ro'yxatiga tushadi (qayta yozsa blok olib tashlanadi)
+      if (m.chat?.type === "private") await q("customers?on_conflict=shop,tg_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ shop: shopId, tg_id: m.from.id, name: [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 80), username: m.from.username || null, blocked: false }) });
       await tg("sendMessage", { chat_id: m.chat.id, text: `Салом${first ? ", " + first : ""}! 👋\nХуш омадед ба ${name}.\n\n👗 Либосҳои нав, андоза ва рангҳо\n🚚 Расонидан дар шаҳр\n🎁 Бонус барои ҳар харид\n\nКаталогро кушоед ва фармоиш диҳед 👇`, reply_markup: appBtn() });
     }
   }

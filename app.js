@@ -384,6 +384,8 @@
     store.set("products", P);
     state.bonus = state.bonus - T.bon + earn;
     state.orders.push(o); state.cart = []; state.promo = 0; state.useBonus = false; save();
+    // Bot mijozga holat va aksiyalar haqida yoza olishi uchun bir marta ruxsat so'raymiz
+    try { if (DB.on && tg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") && !store.get("wa_asked", false)) { store.set("wa_asked", true); setTimeout(() => tg.requestWriteAccess(() => {}), 1200); } } catch (e) {}
     try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
     const m = sheet(`<div class="ok">✓</div><h3>${t("thanks", { id })}</h3>
       <p class="muted">${t("bonusEarn", { n: earn })}</p>

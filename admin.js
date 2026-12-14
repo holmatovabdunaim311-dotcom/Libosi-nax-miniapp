@@ -266,10 +266,13 @@
       <label class="fl">WhatsApp<input id="s_wa" value="${esc(S.whatsapp)}"></label>
       <button class="btn" data-a="saveshop">💾 ${A("Захира", "Сохранить")}</button>
     </div>
-    <div class="acard"><h4>📣 ${A("Паём ба ҳамаи муштариён", "Рассылка всем клиентам")}</h4>
-      <textarea id="bc" rows="3" placeholder="${A("Масалан: Коллексияи нави зимистона омад! −20%", "Например: Новая зимняя коллекция! −20%")}"></textarea>
-      <button class="btn ghost" data-a="bc">✈️ ${A("Фиристодан", "Отправить")}</button>
-      <p class="muted">${A("Дар версияи пурра тавассути бот ба ҳамаи муштариён меравад.", "В полной версии бот отправит всем клиентам.")}</p></div>
+    <div class="acard form"><h4>📣 ${A("Паём ба ҳамаи мизоҷон", "Рассылка всем клиентам")}</h4>
+      <p class="muted">${DB.on ? A(`Паём аз номи бот ба ҳамаи мизоҷоне меравад, ки ба бот навиштаанд ё мағозаро кушодаанд: <b>${(state.srvCust || []).filter(c => !c.blocked).length}</b> нафар.`, `Сообщение от бота уйдёт всем клиентам, кто писал боту или открывал магазин: <b>${(state.srvCust || []).filter(c => !c.blocked).length}</b> чел.`) : A("Барои рассылка сервер ва бот лозим аст.", "Для рассылки нужен сервер и бот.")}</p>
+      <textarea id="bc" rows="4" maxlength="3800" placeholder="${A("Масалан: Коллексияи нави зимистона омад! −20% то ҷумъа", "Например: Новая зимняя коллекция! −20% до пятницы")}">${esc(state.bcText || "")}</textarea>
+      ${state.bcImg ? `<div class="bcimg"><img src="${state.bcImg}" alt=""><button data-a="bcimgdel">✕</button></div>` : `<label class="btn ghost sm2">📷 ${A("Сурат илова кардан (ихтиёрӣ)", "Добавить фото (необязательно)")}<input type="file" accept="image/*,.heic,.heif" data-bcfile hidden></label>`}
+      <div class="row2"><button class="btn ghost" data-a="bc:test">👁 ${A("Санҷиш ба худам", "Тест себе")}</button><button class="btn" data-a="bc:all">✈️ ${A("Ба ҳама фиристодан", "Отправить всем")}</button></div>
+      <small class="hint">${A("Паём бо тугмаи «Каталогро кушодан» меравад. Мизоҷоне, ки ботро бастаанд, худкор хориҷ мешаванд. Аввал «Санҷиш ба худам»-ро пахш кунед.", "Сообщение уйдёт с кнопкой «Открыть каталог». Заблокировавшие бота исключаются автоматически. Сначала нажмите «Тест себе».")}</small>
+      ${state.bcRes ? `<p class="bcres">${state.bcRes}</p>` : ""}</div>
     <div class="acard danger"><h4>⚠️ ${A("Минтақаи хатарнок", "Опасная зона")}</h4>
       <p class="muted">${A("Ҳамаи молҳо нест карда мешаванд. Барои ин пароли махсус лозим аст.", "Все товары будут удалены. Нужен специальный пароль.")}</p>
       <button class="btn ghost red" data-a="wipe">🗑 ${A("Ҳамаи молҳоро нест кардан", "Удалить все товары")}</button></div>
@@ -394,7 +397,32 @@
     }
     if (cmd === "sadd") return storySheet();
     if (cmd === "sdel") { saveCfg({ stories: curStories().filter((_, i) => i !== +x) }); return LN.render(); }
-    if (cmd === "bc") { const v = document.querySelector("#bc").value.trim(); if (v) { toast(A("Паём фиристода шуд ✓ (намуна)", "Отправлено ✓ (демо)")); document.querySelector("#bc").value = ""; } return; }
+    if (cmd === "bcimgdel") { state.bcText = document.querySelector("#bc").value; state.bcImg = null; return LN.render(); }
+    if (cmd === "bc") {
+      const text = document.querySelector("#bc").value.trim(); state.bcText = text;
+      if (!text) return toast(A("Матни паёмро нависед", "Напишите текст сообщения"));
+      if (!DB.on) return toast(A("Барои рассылка сервер лозим аст", "Для рассылки нужен сервер"));
+      const run = () => {
+        
+        const btns = document.querySelectorAll('[data-a^="bc:"]'); btns.forEach(b => b.disabled = true);
+        state.bcRes = x === "all" ? `⏳ ${A("Фиристода истодааст... (то 2 дақиқа)", "Отправляется... (до 2 минут)")}` : ""; if (x === "all") LN.render();
+        fetch(`${S.supabaseUrl}/functions/v1/bot?shop=${encodeURIComponent(S.shopId)}&bc=1`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: pin(), text, img: state.bcImg || undefined, test: x === "test" }) })
+          .then(r => r.json()).then(r => {
+            if (r.error === "noseller") state.bcRes = `⚠️ ${A("Аввал ба бот /admin ПАРОЛ нависед, то паёмҳо ба шумо оянд.", "Сначала напишите боту /admin ПАРОЛЬ, чтобы получать сообщения.")}`;
+            else if (r.error === "no bot") state.bcRes = `⚠️ ${A("Бот пайваст нашудааст.", "Бот не подключён.")}`;
+            else if (r.error) state.bcRes = `⚠️ ${A("Хато", "Ошибка")}: ${esc(r.error)}`;
+            else if (x === "test") state.bcRes = r.test === "ok" ? `✅ ${A("Паёми санҷишӣ ба Telegram-и шумо рафт. Нигаред, баъд ба ҳама фиристед.", "Тестовое сообщение пришло вам в Telegram. Проверьте и отправьте всем.")}` : `⚠️ ${A("Нарафт", "Не отправлено")}`;
+            else { state.bcRes = `✅ ${A("Фиристода шуд", "Отправлено")}: <b>${r.sent}</b> / ${r.total}${r.blocked ? ` · 🚫 ${A("ботро бастаанд", "заблокировали бота")}: ${r.blocked}` : ""}${r.failed ? ` · ⚠️ ${A("нарафт", "не дошло")}: ${r.failed}` : ""}`; state.bcText = ""; state.bcImg = null; loadSrv(); }
+          }).catch(() => { state.bcRes = `⚠️ ${A("Хатои шабака, дубора кӯшиш кунед", "Ошибка сети, попробуйте ещё раз")}`; })
+          .finally(() => { LN.render(); });
+      };
+      if (x === "test") return run();
+      const n = (state.srvCust || []).filter(c => !c.blocked).length;
+      const m = sheet(`<h3>✈️ ${A("Ба ҳама фиристем?", "Отправить всем?")}</h3><p class="muted">${A(`Паём ба ${n} мизоҷ меравад. Онро баргардонидан мумкин нест.`, `Сообщение уйдёт ${n} клиентам. Отменить нельзя.`)}</p>
+        <div class="row2"><button class="btn ghost" data-c="no">${A("Не", "Нет")}</button><button class="btn" data-c="ok">${A("Ҳа, фиристед", "Да, отправить")}</button></div>`);
+      m.addEventListener("click", e2 => { const c = e2.target.dataset.c; if (!c) return; m.remove(); if (c === "ok") run(); });
+      return;
+    }
     if (cmd === "wipe") {
       const m = sheet(`<h3>🗑 ${A("Ҳамаи молҳоро нест кардан?", "Удалить все товары?")}</h3>
         <p class="muted">${A("Ин амалро бекор кардан мумкин нест. Пароли нест карданро ворид кунед.", "Это действие нельзя отменить. Введите пароль удаления.")}</p>
@@ -422,6 +450,10 @@
       const g = v.split(":")[1]; let G = enabledG(); G = e.target.checked ? [...new Set([...G, g])] : G.filter(x => x !== g);
       if (!G.length) { e.target.checked = true; return toast(A("Ақаллан як бахш лозим аст", "Нужен хотя бы один раздел")); }
       saveCfg({ genders: ["w", "m"].filter(x => G.includes(x)) }); return LN.render();
+    }
+    if ("bcfile" in e.target.dataset) {
+      const f = e.target.files[0]; e.target.value = ""; if (!f) return; state.bcText = document.querySelector("#bc").value;
+      return window.LNMedia.pickImage(f, { out: 1080 }).then(url => { if (!url) return; state.bcImg = url; LN.render(); });
     }
     if (e.target.dataset.bfile) {
       const g = e.target.dataset.bfile, f = e.target.files[0]; e.target.value = ""; if (!f) return;
