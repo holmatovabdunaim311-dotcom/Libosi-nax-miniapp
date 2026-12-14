@@ -345,3 +345,7 @@ body{padding-top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-
 .tag.promo{background:#2d6a4f;color:#fff}
 b.ppr{color:#2d6a4f}[data-theme=dark] b.ppr{color:#74c69d}
 .pr .tag.promo{display:inline-block;width:auto;flex:none;margin-left:8px;vertical-align:middle;position:static}
+.supbox{text-align:center;padding:18px 16px 6px}.supbox p{margin:6px auto 0;max-width:300px;font-size:13.5px}
+.supic{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:var(--card2);color:var(--gold,#b08d57)}
+.nav button{min-width:0}
+.nav button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 1px}@media(max-width:400px){.nav button{font-size:9.5px;letter-spacing:-.25px}}@media(max-width:340px){.nav button{font-size:8.6px;letter-spacing:-.35px}}

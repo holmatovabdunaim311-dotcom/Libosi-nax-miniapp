@@ -282,21 +282,27 @@
         <div class="promo"><input id="p_addr" placeholder="${t("newAddr")}"><button data-addaddr>+</button></div></div>
       <div class="glbl">🔔 ${t("notif")}</div>
       <div class="group">${sw("nNew", state.notif.nNew)}${sw("nOrder", state.notif.nOrder)}${sw("nSale", state.notif.nSale)}</div>
-      <div class="group">
-        <button class="row link" data-invite><span>🎁 ${t("invite")}<small class="muted">${t("inviteTxt")}</small></span><span>›</span></button>
-        <a class="row link" href="tel:${S.phone.replace(/\s/g, "")}"><span>📞 ${t("call")}<small class="muted">${S.phone}</small></span><span>›</span></a>
-        <button class="row link" data-writetg><span>✈️ ${t("writeTg")}</span><span>›</span></button>
-        ${S.instagram ? `<button class="row link" data-ig><span class="igrow">${IG}<span>Instagram<small class="muted">@${S.instagram}</small></span></span><span>›</span></button>` : ""}
-        ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}
-      </div>
       <div class="group"><button class="row link" data-admin><span>🔐 ${state.lang === "tg" ? "Барои фурӯшанда (Админ)" : "Для продавца (Админ)"}</span><span>›</span></button></div>
       <p class="muted center">${S.name} · ${t("version")} 3.2</p>`;
   }
 
   function nav() {
     const n = state.cart.reduce((a, i) => a + i.qty, 0);
-    const it = [["home", "⌂", t("home")], ["favs", "♡", t("favs")], ["cart", "🛍", t("cart")], ["orders", "📦", state.lang === "tg" ? "Фармоишҳо" : "Заказы"], ["settings", "⚙", t("settings")]];
+    const it = [["home", "⌂", t("home")], ["favs", "♡", t("favs")], ["cart", "🛍", t("cart")], ["support", "☎", state.lang === "tg" ? "Дастгирӣ" : "Помощь"], ["orders", "📦", state.lang === "tg" ? "Фармоишҳо" : "Заказы"], ["settings", "⚙", t("settings")]];
     return `<nav class="nav">${it.map(([v, i, l]) => `<button class="${state.view === v ? "on" : ""}" data-go="${v}"><span>${i}${v === "cart" && n ? `<em>${n}</em>` : ""}</span>${l}</button>`).join("")}</nav>`;
+  }
+
+  function support() {
+    const tgL = state.lang === "tg";
+    return `
+      <h2 class="ttl">${tgL ? "Маркази дастгирӣ" : "Центр поддержки"}</h2>
+      <div class="supbox"><div class="supic">☎</div><b>${tgL ? "Савол доред?" : "Есть вопрос?"}</b><p class="muted">${tgL ? "Дар бораи андоза, фармоиш ё расонидан пурсед — мо зуд ҷавоб медиҳем." : "Спросите о размере, заказе или доставке — ответим быстро."}</p></div>
+      <div class="group">
+        <a class="row link" href="tel:${S.phone.replace(/\s/g, "")}"><span>📞 ${t("call")}<small class="muted">${S.phone}</small></span><span>›</span></a>
+        <button class="row link" data-writetg><span>✈️ ${t("writeTg")}<small class="muted">@${S.sellerUsername}</small></span><span>›</span></button>
+        ${S.instagram ? `<button class="row link" data-ig><span class="igrow">${IG}<span>Instagram<small class="muted">@${S.instagram}</small></span></span><span>›</span></button>` : ""}
+        ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}
+            </div>`;
   }
 
   function render() {
@@ -316,7 +322,7 @@
       const v = sl.querySelector("video"); if (v) { const vi = [...sl.children].indexOf(v); if (vi === i) v.play().catch(() => {}); else v.pause(); }
     };
   }
-  const views = { home, product, cart, orders, favs, settings };
+  const views = { home, product, cart, orders, favs, settings, support };
   let cfgReady = !window.DB.on; // server sozlamalari kelgach muddati o'tgan promo tozalanadi
   let fresh = true;
   function go(v) { state.view = v; fresh = true; render(); window.scrollTo(0, 0); }
