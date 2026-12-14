@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
       await tg("setWebhook", { url: fn, secret_token: shop.hook_secret, allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
       await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Каталог", web_app: { url: shop.app_url } } });
       await tg("setMyCommands", { commands: [{ command: "start", description: "Оғоз / Начать" }] });
-      await tg("setMyDescription", { description: `🛍 ${name} — мағозаи либос дар Telegram\n\n👗 Коллексияҳои нав ҳар ҳафта\n📏 Андоза ва ранги дилхоҳ\n🚚 Расонидан ба хона\n🎁 Бонус барои ҳар харид\n\n«Оғоз»-ро пахш кунед ва каталогро кушоед 👇` });
+      await tg("setMyDescription", { description: `🛍 ${name} — мағозаи либос дар Telegram\n\n👗 Коллексияҳои нав ҳар ҳафта\n📏 Андоза ва ранги дилхоҳ\n🚚 Расонидан ба хона\n🎁 Аксияҳо ва промокодҳо\n\n«Оғоз»-ро пахш кунед ва каталогро кушоед 👇` });
       await tg("setMyShortDescription", { short_description: `${name} — либосҳои нав бо фармоиш дар Telegram. Каталог: тугмаи «Каталог» 👇` });
       // Bot avatari (Bot API setMyProfilePhoto): logotip mini app saytidan olinadi
       let photo: unknown = null;
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       // botga yozgan har kim rassilka ro'yxatiga tushadi (qayta yozsa blok olib tashlanadi)
       if (m.chat?.type === "private") await q("customers?on_conflict=shop,tg_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ shop: shopId, tg_id: m.from.id, name: [m.from.first_name, m.from.last_name].filter(Boolean).join(" ").slice(0, 80), username: m.from.username || null, blocked: false }) });
-      const caption = `Салом${first ? ", " + first : ""}! 👋\nХуш омадед ба <b>${name}</b>.\n\n👗 Либосҳои нав, андоза ва рангҳо\n🚚 Расонидан ба хона\n🎁 Бонус барои ҳар харид\n\nКаталогро кушоед ва фармоиш диҳед 👇`;
+      const caption = `Салом${first ? ", " + first : ""}! 👋\nХуш омадед ба <b>${name}</b>.\n\n👗 Либосҳои нав, андоза ва рангҳо\n🚚 Расонидан ба хона\n🎁 Аксияҳо ва промокодҳо\n\nКаталогро кушоед ва фармоиш диҳед 👇`;
       const kb = { inline_keyboard: [
         [{ text: "🛍 Каталогро кушодан", web_app: { url: shop.app_url } }],
         [{ text: "📦 Фармоишҳои ман", web_app: { url: shop.app_url.split("#")[0] + "#orders" } }, { text: "📞 Тамос", callback_data: "contact" }]] };

@@ -8,6 +8,15 @@
   const Gs = () => { const g = window.GENDERS.filter(x => !S.genders || S.genders.includes(x.id)); return g.length ? g : window.GENDERS; };
   const oneG = () => Gs().length === 1;
   const fixG = () => { if (!Gs().some(x => x.id === state.gender)) state.gender = Gs()[0].id; };
+  // Promo-kodlar: admin paneldan (S.promos: [{code, pct, from, to}]), bo'lmasa config.js dagi promoCodes
+  const normCode = s => String(s || "").trim().toUpperCase().replace(/\s+/g, " ");
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const promos = () => S.promos || Object.entries(S.promoCodes || {}).map(([code, pct]) => ({ code, pct }));
+  const promoLive = p => (!p.from || p.from <= today()) && (!p.to || p.to >= today());
+  const findPromo = c => promos().find(p => normCode(p.code) === normCode(c) && promoLive(p));
+  // Faol promo-kod (mijoz kiritgan, muddati o'tmagan): butun katalog narxi chegirmali ko'rinadi
+  const activePromo = () => state.promoCode ? findPromo(state.promoCode) || null : null;
+  const pp = p => { const a = activePromo(); return a ? Math.round(p.price * (100 - a.pct) / 100) : p.price; };
   const saleOn = () => S.sale && S.sale.on !== false && +S.sale.percent > 0 && (!S.sale.end || S.sale.end > Date.now());
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem("ln_" + k)); return v === null ? d : v; } catch (e) { return d; } },
@@ -22,11 +31,10 @@
     theme: store.get("theme", tg && tg.colorScheme === "dark" ? "dark" : "light"),
     gender: store.get("gender", "w"), view: "home", cat: "all", q: "", sort: "pop", fSize: null,
     cart: store.get("cart", []), favs: store.get("favs", []), orders: store.get("orders", []),
-    bonus: store.get("bonus", 50), // namuna: ro'yxatdan o'tganda 50 balli sovg'a
     profile: store.get("profile", { name: tgUser ? tgUser.first_name : "", phone: "" }),
     addrs: store.get("addrs", []), addrSel: store.get("addrSel", 0),
     notif: store.get("notif", { nNew: true, nOrder: true, nSale: false }),
-    cc: {}, product: null, color: null, size: null, promo: 0, pay: "cash", useBonus: false
+    cc: {}, product: null, color: null, size: null, promoCode: store.get("promo", ""), pay: "cash"
   };
   const saleEnd = store.get("saleEnd", 0) > Date.now() ? store.get("saleEnd") : Date.now() + S.sale.hoursLeft * 3600e3;
   store.set("saleEnd", saleEnd);
@@ -45,7 +53,7 @@
   const track = p => { if (DB.on && tgId) DB.safe("track", { p_tg: tgId, p }); };
   let cartSig = JSON.stringify(state.cart), cartT;
   const save = () => {
-    ["cart", "favs", "orders", "bonus", "profile", "addrs", "addrSel", "notif"].forEach(k => store.set(k, state[k]));
+    ["cart", "favs", "orders", "profile", "addrs", "addrSel", "notif"].forEach(k => store.set(k, state[k]));
     const sig = JSON.stringify(state.cart);
     if (sig !== cartSig) { cartSig = sig; clearTimeout(cartT); cartT = setTimeout(() => track({ cart: state.cart.map(i => ({ id: i.id, qty: i.qty, size: i.size })) }), 1500); }
   };
@@ -79,11 +87,12 @@
 
   // ---------- components ----------
   const pct = p => Math.round((1 - p.price / p.old) * 100);
-  const priceHtml = p => `<b>${money(p.price)}</b>${p.old ? ` <s>${money(p.old)}</s>` : ""}`;
+  const priceHtml = p => activePromo() ? `<b class="ppr">${money(pp(p))}</b> <s>${money(p.price)}</s>` : `<b>${money(p.price)}</b>${p.old ? ` <s>${money(p.old)}</s>` : ""}`;
+  const saleTag = p => activePromo() ? `<span class="tag promo">🏷 −${+activePromo().pct}%</span>` : p.old ? `<span class="tag sale">−${pct(p)}%</span>` : "";
   const card = p => `
     <div class="card" data-open="${p.id}">
       <div class="ph"><img src="${(p.colorImgs && p.colorImgs[state.cc[p.id]]) || p.img}" alt="" loading="lazy" decoding="async">
-        <div class="tags">${p.old ? `<span class="tag sale">−${pct(p)}%</span>` : ""}${p.isNew ? `<span class="tag new">NEW</span>` : ""}</div>
+        <div class="tags">${saleTag(p)}${p.isNew ? `<span class="tag new">NEW</span>` : ""}</div>
         <button class="fav ${state.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}" aria-label="fav">${state.favs.includes(p.id) ? "♥" : "♡"}</button>
         ${p.video ? `<span class="vbadge">▶ ${state.lang === "tg" ? "видео" : "видео"}</span>` : ""}
         ${p.stock <= 3 ? `<span class="low">🔥 ${t("left", { n: p.stock })}</span>` : ""}</div>
@@ -102,6 +111,14 @@
   const FS_IN = svg('<path d="M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15"/>');
   const FS_OUT = svg('<path d="M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3"/>');
 
+  const promoStrip = () => { const a = activePromo(), tj = state.lang === "tg", to = a.to ? a.to.split("-").reverse().slice(0, 2).join(".") : "";
+    return `<div class="pstrip"><div><b>🏷 ${esc(a.code)} · −${+a.pct}%</b><small>${tj ? "Тахфиф ба ҳамаи молҳо" : "Скидка на все товары"}${to ? (tj ? ` · то ${to}` : ` · до ${to}`) : ""}</small></div><button data-promooff aria-label="off">✕</button></div>`; };
+  function applyPromo(code) {
+    const p = findPromo(code);
+    if (!p) { toast(t("promoBad")); return false; }
+    state.promoCode = p.code; store.set("promo", p.code); haptic("medium"); toast(t("promoOk", { p: +p.pct })); render(); return true;
+  }
+
   // ---------- views ----------
   function home() {
     fixG();
@@ -112,7 +129,7 @@
     const g = Gs().find(x => x.id === state.gender), bimg = (S.banners || {})[g.id] || g.banner, sOn = saleOn();
     const plain = state.cat === "all" && !q && !state.fSize;
     return `
-      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span>${(k => k ? `<span>🎁 ${esc(k)} −${S.promoCodes[k]}%</span>` : "")(Object.keys(S.promoCodes || {})[0])}<span>⭐ +3% ${t("bonus").toLowerCase()}</span>${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
+      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span>${promos().filter(promoLive).slice(0, 2).map(p => `<span>🎁 ${esc(p.code)} −${+p.pct}%</span>`).join("")}${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
       <header class="top">
         <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo">${(w => `<span>${esc(w[0])}</span> ${esc(w.slice(1).join(" "))}`)(String(S.name).split(" "))}<small>${L(S.slogan)}</small></div></div>
         <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? FS_OUT : FS_IN}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
@@ -123,6 +140,7 @@
         ${sOn ? `<div class="bt"><span class="pill">${t("sale")} −${S.sale.percent}%</span><h2>${t("saleText", { p: S.sale.percent })}</h2>
         <div class="tm"><small>${t("endsIn")}</small><b id="tm">${timer()}</b></div></div>` : ""}
       </div>
+      ${activePromo() ? promoStrip() : `<button class="promoask" data-promoask>🏷 ${state.lang === "tg" ? "Промокод доред? Ворид кунед" : "Есть промокод? Введите"}</button>`}
       <div class="sbar"><input class="search" placeholder="🔍  ${t("search")}" value="${esc(state.q)}" data-search><button class="iconb f" data-filter>⚙︎ ${t("filter")}${state.fSize || state.sort !== "pop" ? "<em></em>" : ""}</button></div>
       <div class="cats hs">${cats().filter(catName).map(c => { const im = c.id === "all" ? null : ofGender().find(p => p.cat === c.id); return `<button class="cat ${state.cat === c.id ? "on" : ""}" data-cat="${c.id}"><span class="ci2">${im ? `<img src="${im.img}" alt="">` : "✨"}</span><b>${catName(c)}</b></button>`; }).join("")}</div>
       ${plain ? `
@@ -161,25 +179,25 @@
           <button class="fav big ${state.favs.includes(p.id) ? "on" : ""}" data-fav="${p.id}">${state.favs.includes(p.id) ? "♥" : "♡"}</button>
         </div>
         <div class="pbody">
-          <h2>${L(p.name)}</h2><div class="pr big">${priceHtml(p)}${p.old ? `<span class="tag sale">−${pct(p)}%</span>` : ""}</div>
+          <h2>${L(p.name)}</h2><div class="pr big">${priceHtml(p)}${saleTag(p)}</div>
           ${p.stock <= 3 ? `<div class="lowbar">⏳ ${t("lowStockAlert")} ${t("left", { n: p.stock })}</div>` : `<div class="muted">✓ ${t("inStock", { n: p.stock })}</div>`}
           <p class="desc">${L(p.desc)}</p>
           <div class="lbl">${t("color")}</div>
           <div class="colors">${p.colors.map(c => `<button class="clr ${state.color === c ? "on" : ""}" style="background:${c}" data-color="${c}"></button>`).join("")}</div>
           <div class="lbl">${t("size")} <a href="#" data-sizehelp>📏 ${t("sizeHelp")}</a></div>
           <div class="sizes">${p.sizes.map(s => `<button class="sz ${state.size === s ? "on" : ""}" data-size="${s}">${s}</button>`).join("")}</div>
-          <div class="perks"><div>🚚 ${t("delivery")}: ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</div><div>🎁 +${Math.round(p.price * 0.03)} ${t("points")}</div></div>
+          <div class="perks"><div>🚚 ${t("delivery")}: ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</div></div>
           ${sim.length ? `<div class="sec"><h3>${t("similar")}</h3></div><div class="hits hs">${sim.map(card).join("")}</div>` : ""}
         </div>
-        <div class="buybar"><div><small class="muted">${t("total")}</small><b>${money(p.price)}</b></div>${out ? `<button class="btn" disabled style="opacity:.5">${state.lang === "tg" ? "Тамом шуд" : "Нет в наличии"}</button>` : `<button class="btn" data-add>${t("add")}</button>`}</div>
+        <div class="buybar"><div><small class="muted">${t("total")}</small><b>${money(pp(p))}</b></div>${out ? `<button class="btn" disabled style="opacity:.5">${state.lang === "tg" ? "Тамом шуд" : "Нет в наличии"}</button>` : `<button class="btn" data-add>${t("add")}</button>`}</div>
       </div>`;
   }
 
   function totals() {
     const sub = state.cart.reduce((a, i) => a + byId(i.id).price * i.qty, 0);
-    const disc = Math.round(sub * state.promo / 100);
+    const disc = state.cart.reduce((a, i) => { const p = byId(i.id); return a + (p.price - pp(p)) * i.qty; }, 0);
     const del = sub - disc >= S.freeDeliveryFrom || sub === 0 ? 0 : S.deliveryPrice;
-    const bon = state.useBonus ? Math.min(state.bonus, sub - disc) : 0;
+    const bon = 0;
     return { sub, disc, del, bon, total: sub - disc + del - bon };
   }
 
@@ -202,12 +220,11 @@
         <div class="ci-row"><img src="${(p.colorImgs && p.colorImgs[i.color]) || p.img}" alt="" data-open="${p.id}">
           <div class="cr"><div class="nm">${L(p.name)}</div>
             <div class="muted"><span class="dot" style="background:${i.color}"></span> ${t("size")}: ${i.size}</div>
-            <b>${money(p.price * i.qty)}</b></div>
+            <b>${money(pp(p) * i.qty)}</b>${activePromo() ? ` <s class="muted">${money(p.price * i.qty)}</s>` : ""}</div>
           <div class="qty"><button data-qty="${k}:-1">−</button><span>${i.qty}</span><button data-qty="${k}:1">+</button></div>
         </div>`; }).join("")}
       ${T.sub - T.disc < S.freeDeliveryFrom ? `<div class="freebar"><div>🚚 ${state.lang === "tg" ? "Боз" : "Ещё"} <b>${money(S.freeDeliveryFrom - T.sub + T.disc)}</b> ${state.lang === "tg" ? "то расондани ройгон" : "до бесплатной доставки"}</div><i style="width:${Math.min(100, (T.sub - T.disc) / S.freeDeliveryFrom * 100)}%"></i></div>` : `<div class="freebar fdone">🎉 ${t("delivery")}: ${t("free")}</div>`}
-      <div class="promo"><input placeholder="🏷  ${t("promo")}" id="promo"><button data-promo>${t("apply")}</button></div>
-      <label class="tgl"><span>🎁 ${t("useBonus", { n: state.bonus })}</span><input type="checkbox" data-usebonus ${state.useBonus ? "checked" : ""}><i></i></label>
+      ${activePromo() ? promoStrip() : `<div class="promo"><input placeholder="🏷  ${t("promo")}" id="promo"><button data-promo>${t("apply")}</button></div>`}
       ${sumBox(T)}
       <div class="sec"><h3>${t("checkout")}</h3></div>
       <div class="form">
@@ -225,7 +242,6 @@
   const sumBox = T => `<div class="sum">
       <div><span>${t("subtotal")}</span><span>${money(T.sub)}</span></div>
       ${T.disc ? `<div class="gr"><span>${t("discount")}</span><span>−${money(T.disc)}</span></div>` : ""}
-      ${T.bon ? `<div class="gr"><span>${t("bonus")}</span><span>−${money(T.bon)}</span></div>` : ""}
       <div><span>${t("delivery")}</span><span>${T.del ? money(T.del) : t("free")}</span></div>
       <div class="tot"><span>${t("total")}</span><span>${money(T.total)}</span></div></div>`;
 
@@ -254,8 +270,7 @@
     const sw = (k, on) => `<label class="tgl"><span>${t(k)}</span><input type="checkbox" data-notif="${k}" ${on ? "checked" : ""}><i></i></label>`;
     return `
       <h2 class="ttl">${t("settings")}</h2>
-      <div class="pcard"><img class="pclogo" src="img/logo.png" alt=""><div class="ava">${(name[0] || "?").toUpperCase()}</div><div><b>${name}</b><div class="muted">${state.profile.phone || "+992 ..."}</div></div>
-        <div class="bon"><small>${t("bonus")}</small><b>${state.bonus}</b><small>${t("points")}</small></div></div>
+      <div class="pcard"><img class="pclogo" src="img/logo.png" alt=""><div class="ava">${(name[0] || "?").toUpperCase()}</div><div><b>${name}</b><div class="muted">${state.profile.phone || "+992 ..."}</div></div></div>
       <div class="group">
         <div class="row"><span>🌐 ${t("lang")}</span><div class="mseg"><button class="${state.lang === "tg" ? "on" : ""}" data-setlang="tg">Тоҷикӣ</button><button class="${state.lang === "ru" ? "on" : ""}" data-setlang="ru">Русский</button></div></div>
         <label class="tgl"><span>🌙 ${t("theme")}</span><input type="checkbox" data-theme ${state.theme === "dark" ? "checked" : ""}><i></i></label>
@@ -285,6 +300,7 @@
   }
 
   function render() {
+    if (state.promoCode && cfgReady && !activePromo()) { state.promoCode = ""; store.set("promo", ""); }
     const V = views[state.view] || home;
     // Qayta chizishda gorizontal qatorlar va sahifa joyini saqlash (sakrab ketmasin)
     const keep = [...document.querySelectorAll(".hs")].map(e => e.scrollLeft);
@@ -301,6 +317,7 @@
     };
   }
   const views = { home, product, cart, orders, favs, settings };
+  let cfgReady = !window.DB.on; // server sozlamalari kelgach muddati o'tgan promo tozalanadi
   let fresh = true;
   function go(v) { state.view = v; fresh = true; render(); window.scrollTo(0, 0); }
 
@@ -386,10 +403,9 @@
     const T = totals();
     // Takrorlanmas raqam: 2026-yildan beri soniyalar ×100 + tasodifiy 2 xona (eski 7 xonali raqam ~3 soatda takrorlanardi)
     const id = Math.floor((Date.now() - 1767225600000) / 1000) * 100 + Math.floor(Math.random() * 100);
-    const earn = Math.round(T.total * 0.03);
     const o = { id, time: Date.now(), items: state.cart.map(i => ({ ...i })), total: T.total, name, phone, addr, com, pay: state.pay };
-    const lines = o.items.map((i, k) => { const p = byId(i.id); return `${k + 1}. ${p.name.tg} — ${i.size}, ×${i.qty} = ${p.price * i.qty} сом.`; });
-    const text = `🛍 Фармоиши нав №${id} — ${S.name}\n\n${lines.join("\n")}\n\n💰 Ҳамагӣ: ${T.total} сом.${T.disc ? ` (тахфиф −${T.disc})` : ""}${T.bon ? ` (бонус −${T.bon})` : ""}\n💳 Пардохт: ${I18N.tg[state.pay]}\n\n👤 ${name}\n📞 ${phone}\n📍 ${addr}${com ? "\n💬 " + com : ""}`;
+    const lines = o.items.map((i, k) => { const p = byId(i.id); return `${k + 1}. ${p.name.tg} — ${i.size}, ×${i.qty} = ${pp(p) * i.qty} сом.`; });
+    const text = `🛍 Фармоиши нав №${id} — ${S.name}\n\n${lines.join("\n")}\n\n💰 Ҳамагӣ: ${T.total} сом.${T.disc ? ` (промокод ${activePromo() ? activePromo().code : ""} −${T.disc})` : ""}\n💳 Пардохт: ${I18N.tg[state.pay]}\n\n👤 ${name}\n📞 ${phone}\n📍 ${addr}${com ? "\n💬 " + com : ""}`;
 
     // Kelajak uchun: backend (bot) ulanganda buyurtma to'g'ridan-to'g'ri do'kon guruhiga ketadi
     if (S.orderWebhook) fetch(S.orderWebhook, { method: "POST", body: JSON.stringify({ order: o, text, initData: tg && tg.initData }) }).catch(() => {});
@@ -397,13 +413,11 @@
     if (DB.on) DB.safe("place_order", { p_id: String(id), p_data: { ...o, text }, p_tg: tgId });
     P = P.map(p => { const n = o.items.filter(i => i.id === p.id).reduce((s, i) => s + i.qty, 0); return n ? { ...p, stock: Math.max(0, p.stock - n) } : p; });
     store.set("products", P);
-    state.bonus = state.bonus - T.bon + earn;
-    state.orders.push(o); state.cart = []; state.promo = 0; state.useBonus = false; save();
+    state.orders.push(o); state.cart = []; save();
     // Bot mijozga holat va aksiyalar haqida yoza olishi uchun bir marta ruxsat so'raymiz
     try { if (DB.on && tg && tg.requestWriteAccess && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9") && !store.get("wa_asked", false)) { store.set("wa_asked", true); setTimeout(() => tg.requestWriteAccess(() => {}), 1200); } } catch (e) {}
     try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
     const m = sheet(`<div class="ok">✓</div><h3>${t("thanks", { id })}</h3>
-      <p class="muted">${t("bonusEarn", { n: earn })}</p>
       ${S.orderWebhook || (DB.on && S._bot !== false) ? `<p>${t("sentSeller")}</p>` : `<button class="btn" id="sendtg">✈️ ${t("sendTg")}</button>`}
       <button class="btn ghost" id="toorders">📦 ${t("orders")}</button>`, "center");
     const link = `https://t.me/${S.sellerUsername}?text=${encodeURIComponent(text)}`;
@@ -436,7 +450,7 @@
 
   // ---------- events ----------
   app.addEventListener("click", e => {
-    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig],[data-more],[data-fs],[data-garr]");
+    const el = e.target.closest("[data-cdot],[data-fav],[data-open],[data-go],[data-cat],[data-gender],[data-color],[data-size],[data-add],[data-qty],[data-pay],[data-order],[data-promo],[data-repeat],[data-sizehelp],[data-filter],[data-setlang],[data-saveprofile],[data-addaddr],[data-deladdr],[data-invite],[data-writetg],[data-admin],[data-ig],[data-more],[data-fs],[data-garr],[data-promooff],[data-promoask]");
     if (!el) return;
     const d = el.dataset;
     if (d.cdot) { e.stopPropagation(); const [id, c] = d.cdot.split("|"); state.cc[id] = c; haptic(); return render(); }
@@ -462,7 +476,15 @@
       if (dlt > 0 && state.cart.filter(i => i.id === it.id).reduce((s, i) => s + i.qty, 0) >= pp.stock) return toast(t("left", { n: pp.stock }));
       state.cart[k].qty += dlt; if (state.cart[k].qty <= 0) state.cart.splice(k, 1); save(); return render(); }
     if (d.pay) { state.pay = d.pay; return render(); }
-    if ("promo" in d) { const c = $("#promo").value.trim().toUpperCase(); if (S.promoCodes[c]) { state.promo = S.promoCodes[c]; toast(t("promoOk", { p: state.promo })); render(); } else toast(t("promoBad")); return; }
+    if ("promo" in d) return applyPromo($("#promo").value);
+    if ("promooff" in d) { state.promoCode = ""; store.set("promo", ""); return render(); }
+    if ("promoask" in d) {
+      const m = sheet(`<h3>🏷 ${t("promo")}</h3><div class="promo"><input id="pa_code" placeholder="${state.lang === "tg" ? "Кодро нависед" : "Введите код"}" autocapitalize="characters"><button id="pa_ok">${t("apply")}</button></div>`);
+      const inp = m.querySelector("#pa_code"); setTimeout(() => inp.focus(), 250);
+      const go_ = () => { if (applyPromo(inp.value)) m.remove(); };
+      m.querySelector("#pa_ok").onclick = go_; inp.onkeydown = e2 => { if (e2.key === "Enter") go_(); };
+      return;
+    }
     if ("order" in d) return placeOrder();
     if (d.repeat) { const o = state.orders.find(x => x.id === +d.repeat); state.cart = o.items.filter(i => avail(byId(i.id))).map(i => ({ ...i })); save(); return go("cart"); }
     if (d.setlang) { state.lang = d.setlang; store.set("lang", state.lang); return render(); }
@@ -481,7 +503,6 @@
     const d = e.target.dataset;
     if ("theme" in d) { state.theme = e.target.checked ? "dark" : "light"; store.set("theme", state.theme); applyTheme(); }
     if (d.notif) { state.notif[d.notif] = e.target.checked; save(); }
-    if ("usebonus" in d) { state.useBonus = e.target.checked; render(); }
     if (e.target.id === "f_addrsel") { state.addrSel = +e.target.value; $("#f_addr").style.display = state.addrSel >= 0 ? "none" : ""; }
   });
   app.addEventListener("input", e => {
@@ -499,7 +520,9 @@
     get P() { return P; }, set P(v) { P = v; store.set("products", v); }
   };
   // Botdagi «Фармоишҳои ман» tugmasi: ...#orders yoki startapp=orders
-  { const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || location.hash.slice(1); if (sp && views[sp] && ["orders", "favs", "cart"].includes(sp)) state.view = sp; }
+  { const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || location.hash.slice(1);
+    if (sp && /^promo[_-]/i.test(sp)) { const c = sp.slice(6).replace(/_/g, " "); setTimeout(() => findPromo(c) && applyPromo(c), 900); }
+    if (sp && views[sp] && ["orders", "favs", "cart"].includes(sp)) state.view = sp; }
   applyTheme(); render();
 
   // ---------- server sinxron ----------
@@ -511,6 +534,7 @@
       if (window.LN.kvHasProducts) { P = kv.products; store.set("products", P); }
       S._bot = !!kv._bot;
       if (kv.shopcfg) { Object.assign(S, kv.shopcfg); store.set("shopcfg", kv.shopcfg); }
+      cfgReady = true;
       if (!["aedit"].includes(state.view)) render();
     });
     const ids = state.orders.map(o => String(o.id));

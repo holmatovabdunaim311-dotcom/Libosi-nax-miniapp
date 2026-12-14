@@ -148,7 +148,7 @@
           <div class="muted cmeta">🕒 ${ago(c.last_seen)} · ${A("ташриф", "визитов")}: ${c.visits}${c.phone ? ` · 📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ""}</div>
           ${seen.length ? `<div class="cl">${A("Дид", "Смотрел")}:</div><div class="thumbs">${seen.map(p => `<img src="${p.img}" alt="" title="${esc(L(p.name))}">`).join("")}</div>` : ""}
           ${cart.length ? `<div class="cl red">🛒 ${A("Дар сабад монд", "Оставил в корзине")} · ${money(sum)}</div><div class="thumbs">${cart.map(p => `<img src="${p.img}" alt="">`).join("")}</div>
-            ${c.username ? `<a class="btn sm" href="https://t.me/${esc(c.username)}?text=${encodeURIComponent(A("Салом! Шумо дар сабад мол гузоштед — тахфифи 5% бо коди SALOM 🎁", "Здравствуйте! У вас товар в корзине — скидка 5% по коду SALOM 🎁"))}" target="_blank">✉️ ${A("Ёдрас кардан", "Напомнить")}</a>` : ""}` : ""}
+            ${c.username ? `<a class="btn sm" href="https://t.me/${esc(c.username)}?text=${encodeURIComponent((pr => A("Салом! Шумо дар сабад мол гузоштед", "Здравствуйте! У вас товар в корзине") + (pr ? A(` — тахфифи ${pr.pct}% бо коди ${pr.code} 🎁`, ` — скидка ${pr.pct}% по коду ${pr.code} 🎁`) : " 🛍"))(curPromos().find(p => (!p.from || p.from <= ymd(new Date())) && (!p.to || p.to >= ymd(new Date())))))}" target="_blank">✉️ ${A("Ёдрас кардан", "Напомнить")}</a>` : ""}` : ""}
         </div>`;
       }).join("") : `<div class="emptyst">👥<p>${A("Ҳоло холӣ. Мизоҷон аз Telegram ворид шаванд — ин ҷо пайдо мешаванд.", "Пока пусто. Клиенты появятся, когда зайдут через Telegram.")}</p></div>`}`;
   }
@@ -200,6 +200,7 @@
       <small class="hint">⏱ ${A("Дар баннер ҳисоби бозгашт то ҳамин вақт нишон дода мешавад. Вақт гузашт, аксия худаш пинҳон мешавад.", "На баннере идёт обратный отсчёт до этого времени. Когда время выйдет, акция скроется сама.")}</small>
       <button class="btn" data-a="savesale">💾 ${A("Захира", "Сохранить")}</button>
     </div>
+    ${promoCard()}
     <div class="acard">
       <h4>🗂 ${A("Категорияҳо", "Категории")}</h4>
       <p class="muted">${A("Тугмаҳои болои каталог. «Ҳама» ҳамеша мемонад.", "Кнопки над каталогом. «Все» остаётся всегда.")}</p>
@@ -214,6 +215,25 @@
       <div class="stlist">${curStories().map((s, k) => `<div class="st1"><span><img src="${s.img}" alt=""></span><small>${esc(L(s.name))}</small>${G.length > 1 && s.g ? `<em>${window.LN_GI[s.g]}</em>` : ""}<button data-a="sdel:${k}">✕</button></div>`).join("")}
         <button class="st1 add" data-a="sadd"><span>＋</span><small>${A("Илова", "Добавить")}</small></button></div>
     </div>`;
+  }
+
+  const curPromos = () => S.promos || Object.entries(S.promoCodes || {}).map(([code, pct]) => ({ code, pct }));
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fmtD = s => s ? s.split("-").reverse().slice(0, 2).join(".") : "";
+  function promoCard() {
+    const td = ymd(new Date());
+    const st = p => p.to && p.to < td ? ["off", A("Тамом шуд", "Истёк")] : p.from && p.from > td ? ["soon", A("Ба зудӣ", "Скоро")] : ["on", A("Фаъол", "Активен")];
+    return `<div class="acard">
+      <h4>🏷 ${A("Промокодҳо", "Промокоды")}</h4>
+      <p class="muted">${A("Мизоҷ кодро дар сабад менависад ва ба ҳамаи молҳо тахфиф мегирад. Код танҳо дар байни санаҳои интихобшуда кор мекунад.", "Клиент вводит код в корзине и получает скидку на все товары. Код работает только между выбранными датами.")}</p>
+      ${curPromos().map((p, k) => { const [c, l] = st(p); return `<div class="crow2 promo-r ${c}"><div class="f1"><b>${esc(p.code)}</b> <span class="pbadge ${c}">${l}</span>
+        <div class="muted">−${+p.pct}% · ${p.from || p.to ? `${fmtD(p.from) || "…"} — ${fmtD(p.to) || "…"}` : A("бе мӯҳлат", "без срока")}</div></div>
+        <button class="iconb sm" data-a="pdel:${k}">🗑</button></div>`; }).join("") || `<p class="muted">${A("Ҳоло промокод нест.", "Промокодов пока нет.")}</p>`}
+      <div class="pform">
+        <div class="row2"><input id="pr_code" placeholder="${A("Код, масалан СОЛИ НАВ", "Код, например НОВЫЙ ГОД")}" maxlength="24" autocapitalize="characters"><input id="pr_pct" type="number" min="1" max="90" placeholder="%" inputmode="numeric"></div>
+        <div class="row2"><label class="fl">${A("Аз", "С")}<input id="pr_from" type="date" value="${td}"></label><label class="fl">${A("То", "По")}<input id="pr_to" type="date"></label></div>
+        <button class="btn ghost" data-a="padd">＋ ${A("Промокод илова кардан", "Добавить промокод")}</button>
+      </div></div>`;
   }
 
   function catSheet(k) {
@@ -282,7 +302,7 @@
     <div class="acard danger"><h4>⚠️ ${A("Минтақаи хатарнок", "Опасная зона")}</h4>
       <p class="muted">${A("Ҳамаи молҳо нест карда мешаванд. Барои ин пароли махсус лозим аст.", "Все товары будут удалены. Нужен специальный пароль.")}</p>
       <button class="btn ghost red" data-a="wipe">🗑 ${A("Ҳамаи молҳоро нест кардан", "Удалить все товары")}</button></div>
-    <button class="btn ghost" data-a="reset">↺ ${A("Молҳоро ба ҳолати аввал баргардонидан", "Сбросить товары к исходным")}</button>`;
+    ${S.demo ? `<button class="btn ghost" data-a="reset">↺ ${A("Молҳоро ба ҳолати аввал баргардонидан", "Сбросить товары к исходным")}</button>` : ""}`;
   }
 
   function aedit() {
@@ -405,6 +425,17 @@
         toast(A("Парол иваз шуд ✓", "Пароль изменён ✓")); LN.render();
       }).catch(e => toast(/wipe/.test(String(e)) ? A("Пароли нест кардани ҳозира нодуруст", "Неверный текущий пароль удаления") : A("Хато, дубора кӯшиш кунед", "Ошибка, попробуйте ещё раз")));
     }
+    if (cmd === "padd") {
+      const v = id => document.querySelector(id).value.trim();
+      const code = v("#pr_code").toUpperCase().replace(/\s+/g, " "), pct = Math.round(+v("#pr_pct")), from = v("#pr_from"), to = v("#pr_to");
+      if (!code) return toast(A("Номи кодро нависед", "Введите код"));
+      if (!(pct >= 1 && pct <= 90)) return toast(A("Тахфиф аз 1 то 90%", "Скидка от 1 до 90%"));
+      if (from && to && to < from) return toast(A("Санаи анҷом пеш аз оғоз аст", "Дата окончания раньше начала"));
+      const list = curPromos().filter(p => p.code.toUpperCase() !== code);
+      saveCfg({ promos: [...list, { code, pct, from: from || null, to: to || null }] });
+      toast(A("Промокод илова шуд ✓", "Промокод добавлен ✓")); return LN.render();
+    }
+    if (cmd === "pdel") { saveCfg({ promos: curPromos().filter((_, i) => i !== +x) }); return LN.render(); }
     if (cmd === "cedit") return catSheet(x);
     if (cmd === "cup") { const l = cats(); [l[+x - 1], l[+x]] = [l[+x], l[+x - 1]]; saveCfg({ cats: l }); return LN.render(); }
     if (cmd === "cdelc") {
