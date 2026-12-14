@@ -146,9 +146,9 @@
     return `
       <div class="sbar"><input class="search" placeholder="🔍 ${A("Ҷустуҷӯи мол", "Поиск товара")}" value="${esc(state.aq || "")}" data-aq><button class="iconb f add" data-a="new">＋ ${A("Мол", "Товар")}</button></div>
       <p class="muted">${list.length} ${A("мол", "товаров")}</p>
-      ${list.map(p => `<div class="acard prow ${p.hidden ? "off" : ""}">
+      ${list.map(p => `<div class="acard prow ${p.hidden || p.stock <= 0 ? "off" : ""}">
         <img src="${p.img}" alt="" data-a="edit:${p.id}">
-        <div class="f1" data-a="edit:${p.id}"><b>${esc(L(p.name))}</b><div class="muted">${money(p.price)}${p.old ? ` · <s>${money(p.old)}</s>` : ""}</div>
+        <div class="f1" data-a="edit:${p.id}"><b>${esc(L(p.name))}</b>${p.stock <= 0 ? `<div class="soldtag">🙈 ${A("Тамом шуд — дар каталог пинҳон", "Закончился — скрыт из каталога")}</div>` : ""}<div class="muted">${money(p.price)}${p.old ? ` · <s>${money(p.old)}</s>` : ""}</div>
           <div class="muted">${p.gender.map(g => window.LN_GI[g]).join("")} ${esc(L(C.find(c => c.id === p.cat).name[p.gender[0]] || { tg: p.cat, ru: p.cat }))}</div></div>
         <div class="stk"><small>${A("Қолдиқ", "Остаток")}</small><div class="qty"><button data-a="stk:${p.id}:-1">−</button><span class="${p.stock <= 3 ? "red" : ""}">${p.stock}</span><button data-a="stk:${p.id}:1">+</button></div>
           <label class="tgl mini2"><input type="checkbox" data-a2="vis:${p.id}" ${p.hidden ? "" : "checked"}><i></i></label></div>
