@@ -274,14 +274,10 @@
       <small class="hint">${A("Паём бо тугмаи «Каталогро кушодан» меравад. Мизоҷоне, ки ботро бастаанд, худкор хориҷ мешаванд. Аввал «Санҷиш ба худам»-ро пахш кунед.", "Сообщение уйдёт с кнопкой «Открыть каталог». Заблокировавшие бота исключаются автоматически. Сначала нажмите «Тест себе».")}</small>
       ${state.bcRes ? `<p class="bcres">${state.bcRes}</p>` : ""}</div>
     <div class="acard form"><h4>🔐 ${A("Иваз кардани парол", "Смена пароля")}</h4>
-      <p class="muted">${A("Пароли даромад ба панели идора. Ҳамин парол барои /admin дар бот ҳам кор мекунад.", "Пароль входа в админ-панель. Он же работает для /admin в боте.")}</p>
+      <p class="muted">${A("Як парол барои ҳама: даромад ба панели идора, /admin дар бот ва нест кардани ҳамаи молҳо.", "Один пароль для всего: вход в админ-панель, /admin в боте и удаление всех товаров.")}</p>
       <input id="pw_old" type="password" inputmode="numeric" autocomplete="off" placeholder="${A("Пароли ҳозира", "Текущий пароль")}">
       <div class="row2"><input id="pw_new" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Пароли нав", "Новый пароль")}"><input id="pw_new2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Боз як бор", "Ещё раз")}"></div>
       <button class="btn" data-a="setpin:admin">💾 ${A("Паролро иваз кардан", "Сменить пароль")}</button>
-      <details class="pwd2"><summary>${A("Пароли нест кардани ҳамаи молҳо", "Пароль удаления всех товаров")}</summary>
-        <input id="pw_wold" type="password" inputmode="numeric" autocomplete="off" placeholder="${A("Пароли нест кардани ҳозира", "Текущий пароль удаления")}">
-        <div class="row2"><input id="pw_wnew" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Пароли нав", "Новый пароль")}"><input id="pw_wnew2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Боз як бор", "Ещё раз")}"></div>
-        <button class="btn ghost" data-a="setpin:wipe">💾 ${A("Иваз кардан", "Сменить")}</button></details>
       <small class="hint">${A("Ақаллан 4 рақам ё ҳарф. Паролро ба касе нагӯед.", "Минимум 4 символа. Никому не сообщайте пароль.")}</small></div>
     <div class="acard danger"><h4>⚠️ ${A("Минтақаи хатарнок", "Опасная зона")}</h4>
       <p class="muted">${A("Ҳамаи молҳо нест карда мешаванд. Барои ин пароли махсус лозим аст.", "Все товары будут удалены. Нужен специальный пароль.")}</p>
@@ -449,16 +445,16 @@
     }
     if (cmd === "wipe") {
       const m = sheet(`<h3>🗑 ${A("Ҳамаи молҳоро нест кардан?", "Удалить все товары?")}</h3>
-        <p class="muted">${A("Ин амалро бекор кардан мумкин нест. Пароли нест карданро ворид кунед.", "Это действие нельзя отменить. Введите пароль удаления.")}</p>
-        <input id="wp" type="password" inputmode="numeric" placeholder="${A("Пароли нест кардан", "Пароль удаления")}" autocomplete="off">
-        ${S.demo ? `<p class="muted">${A("Намуна: парол", "Демо: пароль")} <b>${esc(S.wipePin)}</b></p>` : ""}
+        <p class="muted">${A("Ин амалро бекор кардан мумкин нест. Барои тасдиқ пароли панели идораро ворид кунед.", "Это действие нельзя отменить. Для подтверждения введите пароль админ-панели.")}</p>
+        <input id="wp" type="password" inputmode="numeric" placeholder="${A("Парол", "Пароль")}" autocomplete="off">
+        
         <div class="row2"><button class="btn ghost" id="wc">${A("Бекор", "Отмена")}</button><button class="btn redbg" id="wok">${A("Нест кардан", "Удалить")}</button></div>`);
       m.querySelector("#wc").onclick = () => m.remove();
       m.querySelector("#wok").onclick = () => {
         const inp = m.querySelector("#wp");
         const bad = () => { inp.value = ""; inp.classList.add("shake"); setTimeout(() => inp.classList.remove("shake"), 400); toast(A("Парол нодуруст", "Неверный пароль")); };
         const done = () => { LN.P = []; m.remove(); toast(A("Ҳамаи молҳо нест карда шуданд", "Все товары удалены")); state.atab = "prods"; LN.go("admin"); };
-        if (!DB.on) return inp.value === S.wipePin ? done() : bad();
+        if (!DB.on) return inp.value === S.adminPin ? done() : bad();
         DB.rpc("admin_wipe", { p_pin: pin(), p_wipe: inp.value }).then(done).catch(bad);
       };
       return;

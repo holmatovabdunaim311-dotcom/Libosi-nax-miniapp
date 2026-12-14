@@ -8,7 +8,9 @@ begin
     if not exists(select 1 from shops where shop=p_shop and wipe_pin=p_old_wipe) then raise exception 'wipe'; end if;
     update shops set wipe_pin=p_new where shop=p_shop;
   else
-    update shops set admin_pin=p_new where shop=p_shop;
+    update shops set admin_pin=p_new, wipe_pin=p_new where shop=p_shop; -- bitta parol: kirish va hammasini o'chirish
   end if;
 end $$;
 grant execute on function admin_set_pin(text,text,text,text,text) to anon;
+-- v11b: o'chirish paroli = admin parol (foydalanuvchi qarori)
+update shops set wipe_pin=admin_pin;

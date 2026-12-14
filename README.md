@@ -32,7 +32,7 @@ buyurtma formasi (ism, telefon, manzil, to'lov usuli), buyurtma Telegram'da sotu
 ## SHABLON: yangi do'kon qo'shish (≈15 daqiqa)
 1. Bu repodan nusxa (yangi repo) oching, GitHub Pages'ni yoqing (`gh-pages` branch).
 2. Supabase → SQL Editor'da yangi do'kon qatorini qo'shing (bitta Supabase loyihasi bir nechta do'konga yetadi):
-   `insert into shops(shop, admin_pin, wipe_pin) values ('mir-odejdy', '7391', '5820');`
+   `insert into shops(shop, admin_pin, wipe_pin) values ('mir-odejdy', '7391', '7391');` (bitta parol: ikkalasi bir xil)
    Mijozga uzun, taxmin qilib bo'lmaydigan PIN bering (1234 faqat namuna uchun).
 3. `config.js`: `demo: false` (kirish oynasida parol ko'rinmasin), `name`, `slogan`, `sellerUsername`, `phone`, `whatsapp`, `instagram`, `shopId` ('mir-odejdy'), yetkazish, aksiya, promo-kodlar, to'lov turlari.
 4. `img/logo.png` va `img/` dagi rasmlar, `products.js` (boshlang'ich tovarlar; keyin mijoz o'zi admin paneldan o'zgartiradi).

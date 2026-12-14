@@ -18,7 +18,6 @@ window.SHOP = {
   defaultLang: "tg",
   demo: true,                 // namuna: kirish oynasida parol ko'rsatiladi. Mijoz do'koni uchun false
   adminPin: "1234",           // admin panel paroli (namuna)
-  wipePin: "4321",            // hamma tovarni o'chirish paroli (alohida)
 
   // ---- Server (Supabase, bepul). Bo'sh qoldirilsa ilova serversiz (faqat telefonda) ishlaydi ----
   shopId: "libosi-nav",       // Supabase'dagi do'kon kodi (shops jadvalidagi qator)
