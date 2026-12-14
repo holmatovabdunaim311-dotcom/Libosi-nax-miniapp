@@ -32,6 +32,9 @@
   store.set("saleEnd", saleEnd);
 
   const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  // Sotib olish mumkin bo'lgan tovar (o'chirilmagan, yashirilmagan, qoldig'i bor)
+  const avail = p => p && !p.deleted && !p.hidden && p.stock > 0;
   const app = $("#app");
   const t = (k, v = {}) => (I18N[state.lang][k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x]);
   const L = o => o[state.lang];
@@ -109,9 +112,9 @@
     const g = Gs().find(x => x.id === state.gender), bimg = (S.banners || {})[g.id] || g.banner, sOn = saleOn();
     const plain = state.cat === "all" && !q && !state.fSize;
     return `
-      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span>${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
+      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span>${(k => k ? `<span>🎁 ${esc(k)} −${S.promoCodes[k]}%</span>` : "")(Object.keys(S.promoCodes || {})[0])}<span>⭐ +3% ${t("bonus").toLowerCase()}</span>${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
       <header class="top">
-        <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div></div>
+        <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo">${(w => `<span>${esc(w[0])}</span> ${esc(w.slice(1).join(" "))}`)(String(S.name).split(" "))}<small>${L(S.slogan)}</small></div></div>
         <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? FS_OUT : FS_IN}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
       </header>
       ${oneG() ? "" : `<div class="seg">${Gs().map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${GI[x.id]}${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>`}
@@ -120,7 +123,7 @@
         ${sOn ? `<div class="bt"><span class="pill">${t("sale")} −${S.sale.percent}%</span><h2>${t("saleText", { p: S.sale.percent })}</h2>
         <div class="tm"><small>${t("endsIn")}</small><b id="tm">${timer()}</b></div></div>` : ""}
       </div>
-      <div class="sbar"><input class="search" placeholder="🔍  ${t("search")}" value="${state.q}" data-search><button class="iconb f" data-filter>⚙︎ ${t("filter")}${state.fSize || state.sort !== "pop" ? "<em></em>" : ""}</button></div>
+      <div class="sbar"><input class="search" placeholder="🔍  ${t("search")}" value="${esc(state.q)}" data-search><button class="iconb f" data-filter>⚙︎ ${t("filter")}${state.fSize || state.sort !== "pop" ? "<em></em>" : ""}</button></div>
       <div class="cats hs">${cats().filter(catName).map(c => { const im = c.id === "all" ? null : ofGender().find(p => p.cat === c.id); return `<button class="cat ${state.cat === c.id ? "on" : ""}" data-cat="${c.id}"><span class="ci2">${im ? `<img src="${im.img}" alt="">` : "✨"}</span><b>${catName(c)}</b></button>`; }).join("")}</div>
       ${plain ? `
         <div class="stories hs">${stories().map(s => `<button class="story" data-cat="${s.cat}"><span><img src="${s.img}" alt=""></span>${s.name}</button>`).join("")}</div>
@@ -180,7 +183,16 @@
     return { sub, disc, del, bon, total: sub - disc + del - bon };
   }
 
+  // Savatdagi tugagan/o'chirilgan tovarlarni olib tashlash, sonini qoldiqqa moslash
+  function cleanCart() {
+    let ch = false;
+    const c = state.cart.filter(i => { const ok = avail(byId(i.id)); if (!ok) ch = true; return ok; })
+      .map(i => { const s = byId(i.id).stock; if (i.qty > s) { ch = true; return { ...i, qty: s }; } return i; });
+    if (ch) { state.cart = c; save(); toast(state.lang === "tg" ? "Баъзе молҳо тамом шуданд, сабад нав шуд" : "Некоторые товары закончились, корзина обновлена"); }
+    return ch;
+  }
   function cart() {
+    cleanCart();
     if (!state.cart.length) return `<h2 class="ttl">${t("cart")}</h2><div class="emptyst">🛍️<p>${t("empty")}</p><button class="btn ghost" data-go="home">${t("catalog")}</button></div>`;
     const T = totals();
     const addrOpts = state.addrs.length ? `<select id="f_addrsel">${state.addrs.map((a, i) => `<option value="${i}" ${i === state.addrSel ? "selected" : ""}>${a}</option>`).join("")}<option value="-1">+ ${t("newAddr")}</option></select>` : "";
@@ -217,15 +229,16 @@
       <div><span>${t("delivery")}</span><span>${T.del ? money(T.del) : t("free")}</span></div>
       <div class="tot"><span>${t("total")}</span><span>${money(T.total)}</span></div></div>`;
 
-  const orderStatus = o => { if (o.status != null) return o.status; if (window.DB.on) return 0; const min = (Date.now() - o.time) / 60000; return min > 6 ? 3 : min > 3 ? 2 : min > 1 ? 1 : 0; };
+  // null = sotuvchi hali tasdiqlamagan (server rejimi)
+  const orderStatus = o => { if (o.status != null) return +o.status; if (window.DB.on) return null; const min = (Date.now() - o.time) / 60000; return min > 6 ? 3 : min > 3 ? 2 : min > 1 ? 1 : 0; };
   function orders() {
     if (!state.orders.length) return `<h2 class="ttl">${t("orders")}</h2><div class="emptyst">📦<p>${t("noOrders")}</p></div>`;
     return `<h2 class="ttl">${t("orders")}</h2>` + state.orders.slice().reverse().map(o => {
       const st = orderStatus(o);
       return `<div class="order">
         <div class="oh"><b>№${o.id}</b><span class="muted">${new Date(o.time).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span></div>
-        ${st < 0 ? `<div class="rej">❌ ${state.lang === "tg" ? "Фармоиш рад шуд. Барои маълумот ба фурӯшанда нависед." : "Заказ отклонён. Напишите продавцу для уточнения."}</div>` : `<div class="steps">${[0, 1, 2, 3].map(i => `<div class="step ${i <= st ? "on" : ""}"><i>${["✓", "📦", "🚚", "🏠"][i]}</i><span>${t("st" + i)}</span></div>`).join("")}</div>`}
-        <div class="thumbs">${o.items.map(i => `<img src="${byId(i.id).img}" alt="">`).join("")}</div>
+        ${st == null ? `<div class="pend">⏳ ${state.lang === "tg" ? "Фурӯшанда ба зудӣ тасдиқ мекунад" : "Продавец скоро подтвердит"}</div>` : st < 0 ? `<div class="rej">❌ ${state.lang === "tg" ? "Фармоиш рад шуд. Барои маълумот ба фурӯшанда нависед." : "Заказ отклонён. Напишите продавцу для уточнения."}</div>` : `<div class="steps">${[0, 1, 2, 3].map(i => `<div class="step ${i <= st ? "on" : ""}"><i>${["✓", "📦", "🚚", "🏠"][i]}</i><span>${t("st" + i)}</span></div>`).join("")}</div>`}
+        <div class="thumbs">${o.items.map(i => byId(i.id)).filter(Boolean).map(p => `<img src="${p.img}" alt="">`).join("")}</div>
         <div class="oh"><b>${money(o.total)}</b><button class="mini" data-repeat="${o.id}">↻ ${t("repeat")}</button></div>
       </div>`;
     }).join("");
@@ -363,6 +376,7 @@
 
   // ---------- order ----------
   function placeOrder() {
+    if (cleanCart()) return render();
     const name = $("#f_name").value.trim(), phone = $("#f_phone").value.trim(), com = $("#f_com").value.trim();
     const sel = $("#f_addrsel"); let addr = $("#f_addr").value.trim();
     if (sel && +sel.value >= 0) addr = state.addrs[+sel.value];
@@ -370,7 +384,8 @@
     state.profile = { name, phone };
     if (!state.addrs.includes(addr)) { state.addrs.push(addr); state.addrSel = state.addrs.length - 1; }
     const T = totals();
-    const id = +String(Date.now()).slice(-7);
+    // Takrorlanmas raqam: 2026-yildan beri soniyalar ×100 + tasodifiy 2 xona (eski 7 xonali raqam ~3 soatda takrorlanardi)
+    const id = Math.floor((Date.now() - 1767225600000) / 1000) * 100 + Math.floor(Math.random() * 100);
     const earn = Math.round(T.total * 0.03);
     const o = { id, time: Date.now(), items: state.cart.map(i => ({ ...i })), total: T.total, name, phone, addr, com, pay: state.pay };
     const lines = o.items.map((i, k) => { const p = byId(i.id); return `${k + 1}. ${p.name.tg} — ${i.size}, ×${i.qty} = ${p.price * i.qty} сом.`; });
@@ -438,14 +453,18 @@
       const p = state.product;
       if (!state.size) { toast("📏 " + t("size") + "?"); document.querySelector(".sizes").classList.add("shake"); return; }
       const ex = state.cart.find(i => i.id === p.id && i.size === state.size && i.color === state.color);
+      const inCart = state.cart.filter(i => i.id === p.id).reduce((s, i) => s + i.qty, 0);
+      if (inCart >= p.stock) return toast(t("left", { n: p.stock }));
       ex ? ex.qty++ : state.cart.push({ id: p.id, size: state.size, color: state.color, qty: 1 });
       save(); haptic("medium"); toast(t("added")); return go("home");
     }
-    if (d.qty) { const [k, dlt] = d.qty.split(":").map(Number); state.cart[k].qty += dlt; if (state.cart[k].qty <= 0) state.cart.splice(k, 1); save(); return render(); }
+    if (d.qty) { const [k, dlt] = d.qty.split(":").map(Number); const it = state.cart[k], pp = byId(it.id);
+      if (dlt > 0 && state.cart.filter(i => i.id === it.id).reduce((s, i) => s + i.qty, 0) >= pp.stock) return toast(t("left", { n: pp.stock }));
+      state.cart[k].qty += dlt; if (state.cart[k].qty <= 0) state.cart.splice(k, 1); save(); return render(); }
     if (d.pay) { state.pay = d.pay; return render(); }
     if ("promo" in d) { const c = $("#promo").value.trim().toUpperCase(); if (S.promoCodes[c]) { state.promo = S.promoCodes[c]; toast(t("promoOk", { p: state.promo })); render(); } else toast(t("promoBad")); return; }
     if ("order" in d) return placeOrder();
-    if (d.repeat) { const o = state.orders.find(x => x.id === +d.repeat); state.cart = o.items.map(i => ({ ...i })); save(); return go("cart"); }
+    if (d.repeat) { const o = state.orders.find(x => x.id === +d.repeat); state.cart = o.items.filter(i => avail(byId(i.id))).map(i => ({ ...i })); save(); return go("cart"); }
     if (d.setlang) { state.lang = d.setlang; store.set("lang", state.lang); return render(); }
     if ("saveprofile" in d) { state.profile = { name: $("#p_name").value.trim(), phone: $("#p_phone").value.trim() }; save(); toast(t("saved")); return render(); }
     if ("addaddr" in d) { const v = $("#p_addr").value.trim(); if (v) { state.addrs.push(v); save(); render(); } return; }

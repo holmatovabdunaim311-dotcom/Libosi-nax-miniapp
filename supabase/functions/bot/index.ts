@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
   // ---- admin: rasm/video yuklash uchun bir martalik havola (PIN bilan) ----
   if (url.searchParams.has("sign")) {
     const b = await req.json().catch(() => ({}));
-    if (!b.pin || b.pin !== shop.admin_pin) return ok({ error: "pin" }, 403);
+    if (!b.pin || b.pin !== shop.admin_pin) { await new Promise(r => setTimeout(r, 1500)); return ok({ error: "pin" }, 403); }
     const ext = String(b.ext || "").toLowerCase();
     if (!EXT[ext]) return ok({ error: "type" }, 400);
     const path = `${shopId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
 
   // ---- admin: hamma mijozlarga xabar (rassilka). Telegram limiti ~25 xabar/s, bloklaganlar belgilanadi ----
   if (url.searchParams.has("bc")) {
-    if (!body.pin || body.pin !== shop.admin_pin) return ok({ error: "pin" }, 403);
+    if (!body.pin || body.pin !== shop.admin_pin) { await new Promise(r => setTimeout(r, 1500)); return ok({ error: "pin" }, 403); }
     const text = String(body.text || "").trim().slice(0, body.img ? 1000 : 3800);
     if (!text) return ok({ error: "empty" }, 400);
     const send = async (chat_id: number) => {

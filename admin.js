@@ -110,7 +110,7 @@
     return O().slice().reverse().map(o => {
       const st = LN.orderStatus(o), labels = ST();
       return `<div class="acard ord">
-        <div class="oh"><b>№${o.id}</b><span class="badge s${st < 0 ? "x" : st}">${st < 0 ? A("Рад шуд", "Отклонён") : labels[st]}</span></div>
+        <div class="oh"><b>№${o.id}</b><span class="badge s${st == null ? "n" : st < 0 ? "x" : st}">${st == null ? "🆕 " + A("Нав", "Новый") : st < 0 ? A("Рад шуд", "Отклонён") : labels[st]}</span></div>
         <div class="muted">${new Date(o.time).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${esc(window.I18N[state.lang][o.pay] || o.pay)}</div>
         <div class="cust">👤 ${esc(o.name)}<br>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>📍 ${esc(o.addr)}${o.com ? `<br>💬 ${esc(o.com)}` : ""}</div>
         ${o.items.map(i => { const p = LN.byId(i.id); return p ? `<div class="arow"><img src="${p.img}" alt=""><div class="f1">${esc(L(p.name))}<small class="muted">${i.size} · ×${i.qty}</small></div><b>${money(p.price * i.qty)}</b></div>` : ""; }).join("")}
@@ -278,7 +278,7 @@
       <input id="pw_old" type="password" inputmode="numeric" autocomplete="off" placeholder="${A("Пароли ҳозира", "Текущий пароль")}">
       <div class="row2"><input id="pw_new" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Пароли нав", "Новый пароль")}"><input id="pw_new2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${A("Боз як бор", "Ещё раз")}"></div>
       <button class="btn" data-a="setpin:admin">💾 ${A("Паролро иваз кардан", "Сменить пароль")}</button>
-      <small class="hint">${A("Ақаллан 4 рақам ё ҳарф. Паролро ба касе нагӯед.", "Минимум 4 символа. Никому не сообщайте пароль.")}</small></div>
+      <small class="hint">${A("Ақаллан 6 рақам ё ҳарф (масалан 6 рақами тасодуфӣ, на 123456). Паролро ба касе нагӯед.", "Минимум 6 символов (например, 6 случайных цифр, не 123456). Никому не сообщайте пароль.")}</small></div>
     <div class="acard danger"><h4>⚠️ ${A("Минтақаи хатарнок", "Опасная зона")}</h4>
       <p class="muted">${A("Ҳамаи молҳо нест карда мешаванд. Барои ин пароли махсус лозим аст.", "Все товары будут удалены. Нужен специальный пароль.")}</p>
       <button class="btn ghost red" data-a="wipe">🗑 ${A("Ҳамаи молҳоро нест кардан", "Удалить все товары")}</button></div>
@@ -395,7 +395,7 @@
       const v = id => (document.querySelector(id) || {}).value || "", W = x === "wipe";
       const nw = v(W ? "#pw_wnew" : "#pw_new"), nw2 = v(W ? "#pw_wnew2" : "#pw_new2"), old = v(W ? "#pw_wold" : "#pw_old");
       if (!old) return toast(A("Пароли ҳозираро нависед", "Введите текущий пароль"));
-      if (nw.length < 4) return toast(A("Пароли нав ақаллан 4 аломат", "Новый пароль минимум 4 символа"));
+      if (nw.length < 6) return toast(A("Пароли нав ақаллан 6 аломат", "Новый пароль минимум 6 символов"));
       if (nw !== nw2) return toast(A("Паролҳои нав мувофиқ нестанд", "Новые пароли не совпадают"));
       if (!W && old !== pin()) return toast(A("Пароли ҳозира нодуруст", "Неверный текущий пароль"));
       if (!DB.on) return toast(A("Барои иваз кардани парол сервер лозим аст", "Для смены пароля нужен сервер"));
