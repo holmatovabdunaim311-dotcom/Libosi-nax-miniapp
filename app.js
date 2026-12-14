@@ -86,7 +86,7 @@
     const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
     return [h, m, s].map(x => `<span>${String(x).padStart(2, "0")}</span>`).join("<em>:</em>");
   };
-  const ofGender = () => P.filter(p => p.gender.includes(state.gender) && !p.hidden);
+  const ofGender = () => P.filter(p => p.gender.includes(state.gender) && !p.hidden && !p.deleted && p.stock > 0);
 
   // ---------- views ----------
   function home() {
@@ -219,7 +219,7 @@
   }
 
   function favs() {
-    const list = P.filter(p => state.favs.includes(p.id));
+    const list = P.filter(p => state.favs.includes(p.id) && !p.hidden && p.stock > 0);
     return `<h2 class="ttl">${t("favs")}</h2>` + (list.length ? `<div class="grid">${list.map(card).join("")}</div>` : `<div class="emptyst">♡<p>${t("noFavs")}</p></div>`);
   }
 
