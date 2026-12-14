@@ -32,7 +32,7 @@
   }
 
   // --- Kesish oynasi: surish (barmoq/sichqoncha), kattalashtirish (slayder, g'ildirak, ikki barmoq) ---
-  function cropper(img, out = 1080) {
+  function cropper(img, out = 1080, ar = 1) {
     return new Promise(resolve => {
       const m = document.createElement("div"); m.className = "crop";
       m.innerHTML = `<div class="crop-in"><h3>✂️ ${A("Ҷои лозимиро интихоб кунед", "Выберите нужную часть")}</h3>
@@ -42,14 +42,14 @@
         <div class="row2"><button class="btn ghost" data-c="no">${A("Бекор", "Отмена")}</button><button class="btn" data-c="ok">✓ ${A("Тайёр", "Готово")}</button></div></div>`;
       document.body.appendChild(m);
       const fr = m.querySelector(".crop-f"), im = m.querySelector("img"), rg = m.querySelector("input");
-      im.src = img.src;
-      const F = () => fr.clientWidth;
-      const base = () => F() / Math.min(img.width, img.height); // "cover" masshtabi
+      im.src = img.src; fr.style.aspectRatio = String(ar);
+      const F = () => fr.clientWidth, FH = () => fr.clientWidth / ar;
+      const base = () => Math.max(F() / img.width, FH() / img.height); // "cover" masshtabi
       let z = 1, x = 0, y = 0;
-      const clamp = () => { const s = base() * z, w = img.width * s, h = img.height * s; x = Math.min(0, Math.max(F() - w, x)); y = Math.min(0, Math.max(F() - h, y)); };
+      const clamp = () => { const s = base() * z, w = img.width * s, h = img.height * s; x = Math.min(0, Math.max(F() - w, x)); y = Math.min(0, Math.max(FH() - h, y)); };
       const draw = () => { clamp(); const s = base() * z; im.style.width = img.width * s + "px"; im.style.height = img.height * s + "px"; im.style.transform = `translate(${x}px,${y}px)`; };
-      const zoomTo = (nz, cx = F() / 2, cy = F() / 2) => { nz = Math.min(4, Math.max(1, nz)); const k = nz / z; x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz; rg.value = z; draw(); };
-      requestAnimationFrame(() => { const s = base(); x = (F() - img.width * s) / 2; y = (F() - img.height * s) / 2; draw(); });
+      const zoomTo = (nz, cx = F() / 2, cy = FH() / 2) => { nz = Math.min(4, Math.max(1, nz)); const k = nz / z; x = cx - (cx - x) * k; y = cy - (cy - y) * k; z = nz; rg.value = z; draw(); };
+      requestAnimationFrame(() => { const s = base(); x = (F() - img.width * s) / 2; y = (FH() - img.height * s) / 2; draw(); });
       const pts = new Map(); let pinch0 = 0, z0 = 1;
       fr.addEventListener("pointerdown", e => { fr.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); z0 = z; } });
       fr.addEventListener("pointermove", e => {
@@ -64,9 +64,9 @@
       m.addEventListener("click", e => {
         const c = e.target.dataset.c; if (!c) return;
         if (c === "no") { m.remove(); return resolve(null); }
-        const s = base() * z, cv = document.createElement("canvas"); cv.width = cv.height = out;
-        const sx = -x / s, sy = -y / s, sw = F() / s;
-        cv.getContext("2d").drawImage(img, sx, sy, sw, sw, 0, 0, out, out);
+        const s = base() * z, cv = document.createElement("canvas"); cv.width = out; cv.height = Math.round(out / ar);
+        const sx = -x / s, sy = -y / s, sw = F() / s, sh = FH() / s;
+        cv.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
         cv.toBlob(b => { m.remove(); resolve(b); }, "image/jpeg", 0.85);
       });
     });
@@ -86,11 +86,11 @@
   }
 
   // Rasm: tanlash → (HEIC) → kesish → yuklash → URL
-  async function pickImage(file) {
+  async function pickImage(file, opt = {}) {
     let img;
     try { img = await loadImg(await toDecodable(file)); }
     catch (e) { toast(A("Ин суратро кушода нашуд. JPG ё PNG интихоб кунед.", "Не удалось открыть фото. Выберите JPG или PNG.")); return null; }
-    const blob = await cropper(img); if (!blob) return null;
+    const blob = await cropper(img, opt.out || 1080, opt.ar || 1); if (!blob) return null;
     busy(true, A("Сурат бор мешавад...", "Загрузка фото..."));
     try { return await upload(blob, "jpg"); }
     catch (e) { toast(A("Хатои боркунӣ, дубора кӯшиш кунед", "Ошибка загрузки, попробуйте ещё раз")); return null; }

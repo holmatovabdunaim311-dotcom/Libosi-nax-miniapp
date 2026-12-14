@@ -2,7 +2,13 @@
   const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData !== undefined ? window.Telegram.WebApp : null;
   if (tg) { tg.ready(); tg.expand(); }
 
-  const S = window.SHOP, C = window.CATEGORIES, G = window.GENDERS;
+  const S = window.SHOP;
+  // Do'kon egasi admin panelda o'zgartiradi (shopcfg): bo'limlar, kategoriyalar, dumaloq kategoriyalar, banner
+  const cats = () => [window.CATEGORIES[0], ...(S.cats || window.CATEGORIES.slice(1))];
+  const Gs = () => { const g = window.GENDERS.filter(x => !S.genders || S.genders.includes(x.id)); return g.length ? g : window.GENDERS; };
+  const oneG = () => Gs().length === 1;
+  const fixG = () => { if (!Gs().some(x => x.id === state.gender)) state.gender = Gs()[0].id; };
+  const saleOn = () => S.sale && S.sale.on !== false && +S.sale.percent > 0 && (!S.sale.end || S.sale.end > Date.now());
   const store = {
     get(k, d) { try { const v = JSON.parse(localStorage.getItem("ln_" + k)); return v === null ? d : v; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem("ln_" + k, JSON.stringify(v)); } catch (e) { /* xotira to'lgan: serverdan baribir olinadi */ } }
@@ -40,7 +46,7 @@
     const sig = JSON.stringify(state.cart);
     if (sig !== cartSig) { cartSig = sig; clearTimeout(cartT); cartT = setTimeout(() => track({ cart: state.cart.map(i => ({ id: i.id, qty: i.qty, size: i.size })) }), 1500); }
   };
-  const catName = c => c.name[state.gender] && L(c.name[state.gender]);
+  const catName = c => { const n = c.name[state.gender] || (oneG() && (c.name.w || c.name.m)); return n && L(n); };
 
   function applyTheme() {
     document.documentElement.dataset.theme = state.theme;
@@ -82,34 +88,40 @@
         <div class="dots">${p.colors.map((c, k) => `<i data-cdot="${p.id}|${c}" class="${(state.cc[p.id] || p.colors[0]) === c ? "on" : ""}" style="background:${c}"></i>`).join("")}</div></div>
     </div>`;
   const timer = () => {
-    let s = Math.max(0, Math.floor((saleEnd - Date.now()) / 1000));
+    let s = Math.max(0, Math.floor((((S.sale && S.sale.end) || saleEnd) - Date.now()) / 1000));
+    s = Math.floor(s); const d = Math.floor(s / 86400); if (d >= 1) s %= 86400;
     const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
-    return [h, m, s].map(x => `<span>${String(x).padStart(2, "0")}</span>`).join("<em>:</em>");
+    return (d >= 1 ? `<span>${d}${state.lang === "tg" ? "р" : "д"}</span><em> </em>` : "") + [h, m, s].map(x => `<span>${String(x).padStart(2, "0")}</span>`).join("<em>:</em>");
   };
-  const ofGender = () => P.filter(p => p.gender.includes(state.gender) && !p.hidden && !p.deleted && p.stock > 0);
+  const ofGender = () => P.filter(p => (oneG() || p.gender.includes(state.gender)) && !p.hidden && !p.deleted && p.stock > 0);
+
+  const svg = d => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const FS_IN = svg('<path d="M4 9V6.5A2.5 2.5 0 0 1 6.5 4H9M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15M9 20H6.5A2.5 2.5 0 0 1 4 17.5V15"/>');
+  const FS_OUT = svg('<path d="M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3"/>');
 
   // ---------- views ----------
   function home() {
+    fixG();
     const q = state.q.toLowerCase();
     let list = ofGender().filter(p => (state.cat === "all" || p.cat === state.cat) && (!q || L(p.name).toLowerCase().includes(q)) && (!state.fSize || p.sizes.includes(state.fSize)));
     const sorters = { pop: (a, b) => (b.hit ? 1 : 0) - (a.hit ? 1 : 0), cheap: (a, b) => a.price - b.price, exp: (a, b) => b.price - a.price, new: (a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) };
     list = list.slice().sort(sorters[state.sort]);
-    const g = G.find(x => x.id === state.gender);
+    const g = Gs().find(x => x.id === state.gender), bimg = (S.banners || {})[g.id] || g.banner, sOn = saleOn();
     const plain = state.cat === "all" && !q && !state.fSize;
     return `
-      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span><span>🔥 ${t("sale")} −${S.sale.percent}%</span>`).join("")}</div></div>
+      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "аз" : "от"} ${money(S.freeDeliveryFrom)}</span><span>🎁 NAV10 −10%</span><span>⭐ +3% ${t("bonus").toLowerCase()}</span>${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
       <header class="top">
         <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo"><span>Либоси</span> Нав<small>${L(S.slogan)}</small></div></div>
-        <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? "🗗" : "☐"}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
+        <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? FS_OUT : FS_IN}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
       </header>
-      <div class="seg">${G.map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${GI[x.id]}${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>
-      <div class="banner ${state.gender}">
-        <img src="${g.banner}" alt="">
-        <div class="bt"><span class="pill">${t("sale")} −${S.sale.percent}%</span><h2>${t("saleText", { p: S.sale.percent })}</h2>
-        <div class="tm"><small>${t("endsIn")}</small><b id="tm">${timer()}</b></div></div>
+      ${oneG() ? "" : `<div class="seg">${Gs().map(x => `<button class="${state.gender === x.id ? "on" : ""}" data-gender="${x.id}">${GI[x.id]}${L(x.name)}</button>`).join("")}<i class="${state.gender}"></i></div>`}
+      <div class="banner ${state.gender} ${sOn ? "" : "nosale"}">
+        <img src="${bimg}" alt="">
+        ${sOn ? `<div class="bt"><span class="pill">${t("sale")} −${S.sale.percent}%</span><h2>${t("saleText", { p: S.sale.percent })}</h2>
+        <div class="tm"><small>${t("endsIn")}</small><b id="tm">${timer()}</b></div></div>` : ""}
       </div>
       <div class="sbar"><input class="search" placeholder="🔍  ${t("search")}" value="${state.q}" data-search><button class="iconb f" data-filter>⚙︎ ${t("filter")}${state.fSize || state.sort !== "pop" ? "<em></em>" : ""}</button></div>
-      <div class="cats hs">${C.filter(catName).map(c => { const im = c.id === "all" ? null : ofGender().find(p => p.cat === c.id); return `<button class="cat ${state.cat === c.id ? "on" : ""}" data-cat="${c.id}"><span class="ci2">${im ? `<img src="${im.img}" alt="">` : "✨"}</span><b>${catName(c)}</b></button>`; }).join("")}</div>
+      <div class="cats hs">${cats().filter(catName).map(c => { const im = c.id === "all" ? null : ofGender().find(p => p.cat === c.id); return `<button class="cat ${state.cat === c.id ? "on" : ""}" data-cat="${c.id}"><span class="ci2">${im ? `<img src="${im.img}" alt="">` : "✨"}</span><b>${catName(c)}</b></button>`; }).join("")}</div>
       ${plain ? `
         <div class="stories hs">${stories().map(s => `<button class="story" data-cat="${s.cat}"><span><img src="${s.img}" alt=""></span>${s.name}</button>`).join("")}</div>
         <div class="sec"><h3>${t("newIn")}</h3></div><div class="hits hs">${ofGender().filter(p => p.isNew).map(card).join("")}</div>
@@ -119,12 +131,13 @@
       ${S.instagram ? `<button class="igcard" data-ig>${IG}<div><b>@${S.instagram}</b><small>${state.lang === "tg" ? "Моро дар Instagram пайгирӣ кунед" : "Подписывайтесь в Instagram"}</small></div><span>›</span></button>` : ""}`;
   }
 
+  const DEF_STORIES = [
+    { g: "w", img: "img/m09.jpg", cat: "outer", name: { tg: "Зимистон", ru: "Зима" } }, { g: "w", img: "img/m10.jpg", cat: "sport", name: { tg: "Варзиш", ru: "Спорт" } }, { g: "w", img: "img/m14.jpg", cat: "outer", name: { tg: "Палто", ru: "Пальто" } }, { g: "w", img: "img/m13.jpg", cat: "shoes", name: { tg: "Пойафзол", ru: "Обувь" } }, { g: "w", img: "img/p03.jpg", cat: "daily", name: { tg: "Куртаҳо", ru: "Платья" } },
+    { g: "m", img: "img/m11.jpg", cat: "outer", name: { tg: "Зимистон", ru: "Зима" } }, { g: "m", img: "img/m15.jpg", cat: "sport", name: { tg: "Варзиш", ru: "Спорт" } }, { g: "m", img: "img/m12.jpg", cat: "classic", name: { tg: "Классика", ru: "Классика" } }, { g: "m", img: "img/m16.jpg", cat: "outer", name: { tg: "Чарм", ru: "Кожа" } }, { g: "m", img: "img/m13.jpg", cat: "shoes", name: { tg: "Пойафзол", ru: "Обувь" } }];
   function stories() {
-    const ru = state.lang === "ru";
-    return state.gender === "w"
-      ? [{ img: "img/m09.jpg", cat: "outer", name: ru ? "Зима" : "Зимистон" }, { img: "img/m10.jpg", cat: "sport", name: ru ? "Спорт" : "Варзиш" }, { img: "img/m14.jpg", cat: "outer", name: ru ? "Пальто" : "Палто" }, { img: "img/m13.jpg", cat: "shoes", name: ru ? "Обувь" : "Пойафзол" }, { img: "img/p03.jpg", cat: "daily", name: ru ? "Платья" : "Куртаҳо" }]
-      : [{ img: "img/m11.jpg", cat: "outer", name: ru ? "Зима" : "Зимистон" }, { img: "img/m15.jpg", cat: "sport", name: ru ? "Спорт" : "Варзиш" }, { img: "img/m12.jpg", cat: "classic", name: ru ? "Классика" : "Классика" }, { img: "img/m16.jpg", cat: "outer", name: ru ? "Кожа" : "Чарм" }, { img: "img/m13.jpg", cat: "shoes", name: ru ? "Обувь" : "Пойафзол" }];
+    return (S.stories || DEF_STORIES).filter(s => oneG() || !s.g || s.g === state.gender).map(s => ({ img: s.img, cat: s.cat, name: L(s.name) }));
   }
+
 
   function product() {
     const p = state.product;
@@ -457,11 +470,11 @@
     }
   });
   if (tg) tg.BackButton.onClick(() => go("home"));
-  setInterval(() => { const el = $("#tm"); if (el) el.innerHTML = timer(); }, 1000);
+  setInterval(() => { const el = $("#tm"); if (!el) return; if (S.sale && S.sale.end && S.sale.end <= Date.now()) return render(); el.innerHTML = timer(); }, 1000);
   try { tg && tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
   // Kengaytmalar (admin panel, AI admin va h.k.) uchun ichki API
   window.LN = {
-    state, store, views, render, go, t, L, money, toast, sheet, save, byId, orderStatus, setS: cfg => Object.assign(S, cfg),
+    state, store, views, render, go, t, L, money, toast, sheet, save, byId, orderStatus, setS: cfg => Object.assign(S, cfg), cats, Gs, defaultStories: () => DEF_STORIES,
     get P() { return P; }, set P(v) { P = v; store.set("products", v); }
   };
   applyTheme(); render();

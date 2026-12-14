@@ -304,3 +304,25 @@ body{padding-top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-
 @media (hover:hover){.gal:hover .garr{display:grid;place-items:center}}
 .vbadge{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:3px 7px;z-index:1}
 .soldtag{font-size:11.5px;color:#c0392b;font-weight:700;margin:2px 0}
+/* v8: admin — bo'limlar, banner, kategoriyalar, dumaloqlar */
+.fsb{color:var(--ink)}.fsb svg{display:block}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-weight:600;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}
+.trow .tgl{position:relative}
+.bprev{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:2/1;margin:6px 0 10px;background:var(--ph)}
+.bprev img{width:100%;height:100%;object-fit:cover}
+.bprev span{position:absolute;left:10px;top:8px;color:#fff;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.bprev .btn{position:absolute;right:8px;bottom:8px;width:auto;padding:8px 12px;background:rgba(255,255,255,.92);color:#111;font-size:13px;margin:0}
+.crow2{display:flex;align-items:center;gap:6px;padding:9px 0;border-bottom:1px solid var(--line,rgba(0,0,0,.06))}
+.iconb.sm{width:34px;height:34px;border-radius:10px;font-size:14px;box-shadow:none;background:var(--card2,rgba(0,0,0,.05))}
+.iconb.sm:disabled{opacity:.3}
+.stlist{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+.st1{position:relative;width:70px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:600;text-align:center}
+.st1 span{width:64px;height:64px;border-radius:50%;padding:3px;background:conic-gradient(from 200deg,#b0895b,#d1495b,#e9c46a,#b0895b);display:grid;place-items:center}
+.st1 img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid var(--card)}
+.st1.add span{background:var(--card2,rgba(0,0,0,.06));font-size:24px;color:var(--muted,#888)}
+.st1 button{position:absolute;top:-4px;right:0;width:22px;height:22px;border-radius:50%;background:#d1495b;color:#fff;font-size:11px;line-height:22px}
+.st1 em{position:absolute;top:44px;left:2px;font-style:normal;font-size:14px}
+.banner.nosale::after{display:none}
+.sheet select,.form select{width:100%}
+.trow .tgl{padding:0;margin:0;background:none;border:0}
+.st1.add{background:none;border:0;padding:0;box-shadow:none;color:var(--ink)}

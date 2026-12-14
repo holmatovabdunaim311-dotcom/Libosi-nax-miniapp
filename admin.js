@@ -1,6 +1,7 @@
 // ===== Admin panel. config.js da Supabase berilgan bo'lsa hamma narsa serverda, bo'lmasa shu qurilmada =====
 (() => {
-  const LN = window.LN, S = window.SHOP, C = window.CATEGORIES;
+  const LN = window.LN, S = window.SHOP;
+  const cats = () => LN.cats().filter(c => c.id !== "all");
   const { state, store, views, money, toast, sheet } = LN;
   const A = (tg, ru) => state.lang === "tg" ? tg : ru;
   const L = o => o[state.lang] || o.tg;
@@ -20,6 +21,18 @@
       if (["admin"].includes(state.view)) LN.render();
     }).catch(errT);
   }
+  // Do'kon sozlamasini (shopcfg) qisman yangilab serverga saqlash
+  function saveCfg(patch) {
+    const full = { ...store.get("shopcfg", {}), ...patch };
+    Object.assign(S, patch); store.set("shopcfg", full);
+    if (DB.on) DB.rpc("admin_set", { p_pin: pin(), p_key: "shopcfg", p_value: full }).catch(errT);
+  }
+  const GN = { w: () => A("Занона", "Женская"), m: () => A("Мардона", "Мужская") };
+  const enabledG = () => LN.Gs().map(g => g.id);
+  const pad = n => String(n).padStart(2, "0");
+  const dtLocal = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const curStories = () => S.stories || LN.defaultStories();
+
   // Tayyor ranglar palitrasi (nomi bilan)
   const PALETTE = [["#111111", "Сиёҳ", "Чёрный"], ["#ffffff", "Сафед", "Белый"], ["#8d8d8d", "Хокистарӣ", "Серый"], ["#d8c3a5", "Беж", "Бежевый"],
     ["#c8a27a", "Қаҳваранги равшан", "Кэмел"], ["#5a3e2b", "Қаҳваранг", "Коричневый"], ["#7a2e3a", "Бордо", "Бордовый"], ["#d1495b", "Сурх", "Красный"],
@@ -149,7 +162,7 @@
       ${list.map(p => `<div class="acard prow ${p.hidden || p.stock <= 0 ? "off" : ""}">
         <img src="${p.img}" alt="" data-a="edit:${p.id}">
         <div class="f1" data-a="edit:${p.id}"><b>${esc(L(p.name))}</b>${p.stock <= 0 ? `<div class="soldtag">🙈 ${A("Тамом шуд — дар каталог пинҳон", "Закончился — скрыт из каталога")}</div>` : ""}<div class="muted">${money(p.price)}${p.old ? ` · <s>${money(p.old)}</s>` : ""}</div>
-          <div class="muted">${p.gender.map(g => window.LN_GI[g]).join("")} ${esc(L(C.find(c => c.id === p.cat).name[p.gender[0]] || { tg: p.cat, ru: p.cat }))}</div></div>
+          <div class="muted">${p.gender.map(g => window.LN_GI[g]).join("")} ${esc((c => c ? L(c.name[p.gender[0]] || c.name.w || c.name.m) : A("бе категория", "без категории"))(cats().find(c => c.id === p.cat)))}</div></div>
         <div class="stk"><small>${A("Қолдиқ", "Остаток")}</small><div class="qty"><button data-a="stk:${p.id}:-1">−</button><span class="${p.stock <= 3 ? "red" : ""}">${p.stock}</span><button data-a="stk:${p.id}:1">+</button></div>
           <label class="tgl mini2"><input type="checkbox" data-a2="vis:${p.id}" ${p.hidden ? "" : "checked"}><i></i></label></div>
       </div>`).join("")}`;
@@ -169,10 +182,81 @@
     </div>`;
   }
 
+  function looks() {
+    const G = enabledG(), sale = S.sale || {}, end = sale.end || Date.now() + 3 * 864e5;
+    return `<div class="acard form">
+      <h4>🧭 ${A("Бахшҳои мағоза", "Разделы магазина")}</h4>
+      <p class="muted">${A("Агар мағоза танҳо барои як тараф бошад, дигарашро хомӯш кунед. Он гоҳ тугмаи Занона/Мардона пинҳон мешавад.", "Если магазин только для одной стороны, выключите другую. Тогда переключатель Женская/Мужская скроется.")}</p>
+      ${["w", "m"].map(g => `<label class="trow">${window.LN_GI[g]} ${GN[g]()}<span class="tgl"><input type="checkbox" data-a2="gen:${g}" ${G.includes(g) ? "checked" : ""}><i></i></span></label>`).join("")}
+    </div>
+    <div class="acard form">
+      <h4>🖼 ${A("Баннер ва аксия", "Баннер и акция")}</h4>
+      ${G.map(g => { const w = window.GENDERS.find(x => x.id === g); return `<div class="bprev"><img src="${(S.banners || {})[g] || w.banner}" alt=""><span>${G.length > 1 ? GN[g]() : ""}</span>
+        <label class="btn ghost sm">📷 ${A("Иваз кардан", "Заменить")}<input type="file" accept="image/*,.heic,.heif" data-bfile="${g}" hidden></label></div>`; }).join("")}
+      <small class="hint">${A("Сурати уфуқӣ беҳтар аст. Баъд аз интихоб ҷои лозимиро бурида мегиред.", "Лучше горизонтальное фото. После выбора можно обрезать.")}</small>
+      <label class="trow">🔥 ${A("Аксия фаъол", "Акция включена")}<span class="tgl"><input type="checkbox" id="s_son" ${sale.on !== false ? "checked" : ""}><i></i></span></label>
+      <div class="row2"><label class="fl">${A("Тахфиф, %", "Скидка, %")}<input id="s_sale" type="number" min="0" max="90" value="${+sale.percent || 0}"></label>
+        <label class="fl">${A("Аксия то", "Акция до")}<input id="s_end" type="datetime-local" value="${dtLocal(end)}"></label></div>
+      <small class="hint">⏱ ${A("Дар баннер ҳисоби бозгашт то ҳамин вақт нишон дода мешавад. Вақт гузашт, аксия худаш пинҳон мешавад.", "На баннере идёт обратный отсчёт до этого времени. Когда время выйдет, акция скроется сама.")}</small>
+      <button class="btn" data-a="savesale">💾 ${A("Захира", "Сохранить")}</button>
+    </div>
+    <div class="acard">
+      <h4>🗂 ${A("Категорияҳо", "Категории")}</h4>
+      <p class="muted">${A("Тугмаҳои болои каталог. «Ҳама» ҳамеша мемонад.", "Кнопки над каталогом. «Все» остаётся всегда.")}</p>
+      ${cats().map((c, k) => `<div class="crow2"><div class="f1"><b>${esc(L(c.name[G[0]] || c.name.w || c.name.m || { tg: c.id }))}</b>
+          <div class="muted">${G.map(g => c.name[g] ? GN[g]() : "").filter(Boolean).join(" · ") || A("Пинҳон", "Скрыта")} · ${LN.P.filter(p => !p.deleted && p.cat === c.id).length} ${A("мол", "тов.")}</div></div>
+        <button class="iconb sm" data-a="cup:${k}" ${k ? "" : "disabled"}>↑</button><button class="iconb sm" data-a="cedit:${k}">✏️</button><button class="iconb sm" data-a="cdelc:${k}">🗑</button></div>`).join("")}
+      <button class="btn ghost" data-a="cedit:new">＋ ${A("Категория", "Категория")}</button>
+    </div>
+    <div class="acard">
+      <h4>⭕ ${A("Категорияҳои мудаввар", "Круглые подборки")}</h4>
+      <p class="muted">${A("Доираҳои сурат дар саҳифаи асосӣ. Пахш кунанд, категорияи интихобшуда кушода мешавад.", "Круги с фото на главной. При нажатии открывается выбранная категория.")}</p>
+      <div class="stlist">${curStories().map((s, k) => `<div class="st1"><span><img src="${s.img}" alt=""></span><small>${esc(L(s.name))}</small>${G.length > 1 && s.g ? `<em>${window.LN_GI[s.g]}</em>` : ""}<button data-a="sdel:${k}">✕</button></div>`).join("")}
+        <button class="st1 add" data-a="sadd"><span>＋</span><small>${A("Илова", "Добавить")}</small></button></div>
+    </div>`;
+  }
+
+  function catSheet(k) {
+    const isNew = k === "new", list = cats(), c = isNew ? { id: "c" + Date.now().toString(36), name: {} } : list[+k], G = enabledG();
+    const m = sheet(`<h3>🗂 ${isNew ? A("Категорияи нав", "Новая категория") : A("Таҳрири категория", "Редактировать категорию")}</h3>
+      ${G.map(g => `<p class="muted">${G.length > 1 ? `${window.LN_GI[g]} ${A("Ном дар бахши", "Название в разделе")} «${GN[g]()}»` : A("Ном", "Название")}</p>
+        <div class="row2"><input id="cn_${g}_tg" placeholder="Тоҷикӣ" value="${esc((c.name[g] || {}).tg)}"><input id="cn_${g}_ru" placeholder="Русский" value="${esc((c.name[g] || {}).ru)}"></div>`).join("")}
+      ${G.length > 1 ? `<small class="hint">${A("Агар номро холӣ монед, категория дар он бахш намоён намешавад.", "Если оставить пустым, категория не покажется в этом разделе.")}</small>` : ""}
+      <button class="btn" data-c="ok">💾 ${A("Захира", "Сохранить")}</button>`);
+    m.addEventListener("click", e => {
+      if (e.target.dataset.c !== "ok") return;
+      const name = { ...c.name };
+      G.forEach(g => { const tg = m.querySelector(`#cn_${g}_tg`).value.trim(), ru = m.querySelector(`#cn_${g}_ru`).value.trim(); name[g] = tg || ru ? { tg: tg || ru, ru: ru || tg } : null; });
+      if (!G.some(g => name[g])) return toast(A("Номро нависед", "Введите название"));
+      const nc = { ...c, name }; delete nc.icon;
+      saveCfg({ cats: isNew ? [...list, nc] : list.map((x, i) => i === +k ? nc : x) });
+      m.remove(); toast(A("Захира шуд ✓", "Сохранено ✓")); LN.render();
+    });
+  }
+
+  function storySheet() {
+    const G = enabledG();
+    const m = sheet(`<h3>⭕ ${A("Доираи нав", "Новый круг")}</h3>
+      <div class="row2"><input id="sn_tg" placeholder="${A("Ном (тоҷикӣ)", "Название (тадж.)")}"><input id="sn_ru" placeholder="${A("Ном (русӣ)", "Название (рус.)")}"></div>
+      ${G.length > 1 ? `<label class="fl">${A("Бахш", "Раздел")}<select id="sn_g">${G.map(g => `<option value="${g}" ${g === state.gender ? "selected" : ""}>${GN[g]()}</option>`).join("")}</select></label>` : ""}
+      <label class="fl">${A("Пахш кунанд, кадом категория кушода шавад", "Какую категорию открыть при нажатии")}<select id="sn_c"><option value="all">${A("Ҳама", "Все")}</option>${cats().map(c => `<option value="${c.id}">${esc(L(c.name[G[0]] || c.name.w || c.name.m || { tg: c.id }))}</option>`).join("")}</select></label>
+      <label class="btn">📷 ${A("Сурат интихоб кунед ва захира", "Выбрать фото и сохранить")}<input type="file" accept="image/*,.heic,.heif" id="sn_f" hidden></label>`);
+    m.querySelector("#sn_f").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const tg = m.querySelector("#sn_tg").value.trim(), ru = m.querySelector("#sn_ru").value.trim();
+      if (!tg && !ru) { e.target.value = ""; return toast(A("Номро нависед", "Введите название")); }
+      const g = G.length > 1 ? m.querySelector("#sn_g").value : G[0], cat = m.querySelector("#sn_c").value;
+      m.style.display = "none";
+      window.LNMedia.pickImage(f, { out: 600 }).then(url => {
+        m.remove(); if (!url) return;
+        saveCfg({ stories: [...curStories(), { img: url, cat, g, name: { tg: tg || ru, ru: ru || tg } }] });
+        toast(A("Илова шуд ✓", "Добавлено ✓")); LN.render();
+      });
+    });
+  }
+
   function shop() {
-    return `${botCard()}<div class="acard form">
-      <h4>🔥 ${A("Аксия", "Акция")}</h4>
-      <label class="fl">${A("Тахфиф, %", "Скидка, %")}<input id="s_sale" type="number" value="${S.sale.percent}"></label>
+    return `${botCard()}${looks()}<div class="acard form">
       <h4>🚚 ${A("Расондан", "Доставка")}</h4>
       <label class="fl">${A("Нархи расондан", "Цена доставки")}<input id="s_del" type="number" value="${S.deliveryPrice}"></label>
       <label class="fl">${A("Ройгон аз", "Бесплатно от")}<input id="s_free" type="number" value="${S.freeDeliveryFrom}"></label>
@@ -194,7 +278,7 @@
 
   function aedit() {
     const p = state.aedit, isNew = !LN.P.some(x => x.id === p.id);
-    const cats = C.filter(c => c.id !== "all");
+    const cats_ = cats();
     return `
       <div class="ahead"><button class="iconb" data-a="back">←</button><h2>${isNew ? A("Моли нав", "Новый товар") : A("Таҳрир", "Редактирование")}</h2><span></span></div>
       <div class="acard form">
@@ -212,8 +296,8 @@
         <div class="row2"><label class="fl">${A("Нарх", "Цена")}<input id="e_price" type="number" value="${p.price || ""}"></label><label class="fl">${A("Нархи кӯҳна", "Старая цена")}<input id="e_old" type="number" placeholder="${A("ихтиёрӣ", "необяз.")}" value="${p.old || ""}"></label></div>
         <small class="hint">💡 ${A("«Нархи кӯҳна» — нархи пеш аз тахфиф. Агар пур кунед, дар мағоза хат зада мешавад ва нишони «−20%» пайдо мешавад.", "«Старая цена» — цена до скидки. Если заполнить, она будет зачёркнута и появится значок «−20%».")}</small>
         <div class="row2"><label class="fl">${A("Қолдиқ", "Остаток")}<input id="e_stock" type="number" value="${p.stock}"></label>
-          <label class="fl">${A("Категория", "Категория")}<select id="e_cat">${cats.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${L(c.name.m || c.name.w)}</option>`).join("")}</select></label></div>
-        <div class="fl">${A("Барои кӣ", "Для кого")}<div class="pays"><button class="pay gbtn ${p.gender.includes("w") ? "on" : ""}" data-a="g:w">${window.LN_GI.w} ${A("Занона", "Женская")}</button><button class="pay gbtn ${p.gender.includes("m") ? "on" : ""}" data-a="g:m">${window.LN_GI.m} ${A("Мардона", "Мужская")}</button></div></div>
+          <label class="fl">${A("Категория", "Категория")}<select id="e_cat">${cats_.some(c => c.id === p.cat) ? "" : `<option value="" selected>— ${A("интихоб кунед", "выберите")} —</option>`}${cats_.map(c => `<option value="${c.id}" ${p.cat === c.id ? "selected" : ""}>${esc(L(c.name[enabledG()[0]] || c.name.w || c.name.m))}</option>`).join("")}</select></label></div>
+        ${enabledG().length > 1 ? `<div class="fl">${A("Барои кӣ", "Для кого")}<div class="pays"><button class="pay gbtn ${p.gender.includes("w") ? "on" : ""}" data-a="g:w">${window.LN_GI.w} ${A("Занона", "Женская")}</button><button class="pay gbtn ${p.gender.includes("m") ? "on" : ""}" data-a="g:m">${window.LN_GI.m} ${A("Мардона", "Мужская")}</button></div></div>` : ""}
         <label class="fl">${A("Андозаҳо (бо вергул)", "Размеры (через запятую)")}<input id="e_sizes" value="${esc(p.sizes.join(", "))}"></label>
         <div class="fl">${A("Рангҳо", "Цвета")}<div class="crows">${p.colors.map((c, k) => { const ci = (p.colorImgs || {})[c]; return `<div class="crow">
             <span class="cpick"><button class="sw" style="background:${c}" data-a="cset:${k}"></button><input type="hidden" value="${c}" data-ci="${k}"></span>
@@ -269,7 +353,7 @@
       toast("✓ " + ST()[+y]); return LN.render();
     }
     if (cmd === "stk") { const list = LN.P.map(p => p.id === +x ? { ...p, stock: Math.max(0, p.stock + +y) } : p); setP(list); return LN.render(); }
-    if (cmd === "new") { state.aedit = { id: Math.max(...LN.P.map(p => p.id)) + 1, gender: ["w"], cat: "daily", img: "", price: 0, stock: 10, name: { tg: "", ru: "" }, desc: { tg: "", ru: "" }, colors: ["#1d1915"], sizes: ["S", "M", "L"] }; return LN.go("aedit"); }
+    if (cmd === "new") { state.aedit = { id: Math.max(...LN.P.map(p => p.id)) + 1, gender: enabledG().length > 1 ? [state.gender] : ["w", "m"], cat: (cats()[0] || {}).id || "", img: "", price: 0, stock: 10, name: { tg: "", ru: "" }, desc: { tg: "", ru: "" }, colors: ["#1d1915"], sizes: ["S", "M", "L"] }; return LN.go("aedit"); }
     if (cmd === "edit") { state.aedit = JSON.parse(JSON.stringify(LN.byId(+x))); return LN.go("aedit"); }
     if (cmd === "back") { state.atab = "prods"; return LN.go("admin"); }
     if (cmd === "g") { readForm(); const g = state.aedit.gender; state.aedit.gender = g.includes(x) ? (g.length > 1 ? g.filter(v => v !== x) : g) : [...g, x]; return LN.render(); }
@@ -288,11 +372,28 @@
     if (cmd === "del") { setP(LN.P.map(q => q.id === state.aedit.id ? { ...q, deleted: true, hidden: true } : q)); toast("🗑"); state.atab = "prods"; return LN.go("admin"); }
     if (cmd === "saveshop") {
       const $ = s => document.querySelector(s);
-      const cfg = { sale: { ...S.sale, percent: +$("#s_sale").value || 0 }, deliveryPrice: +$("#s_del").value || 0, freeDeliveryFrom: +$("#s_free").value || 0, phone: $("#s_phone").value.trim(), sellerUsername: $("#s_tg").value.trim().replace(/^@/, ""), whatsapp: $("#s_wa").value.replace(/\D/g, "") };
-      Object.assign(S, cfg); store.set("shopcfg", cfg);
-      if (DB.on) DB.rpc("admin_set", { p_pin: pin(), p_key: "shopcfg", p_value: cfg }).catch(errT);
+      const cfg = { deliveryPrice: +$("#s_del").value || 0, freeDeliveryFrom: +$("#s_free").value || 0, phone: $("#s_phone").value.trim(), sellerUsername: $("#s_tg").value.trim().replace(/^@/, ""), whatsapp: $("#s_wa").value.replace(/\D/g, "") };
+      saveCfg(cfg);
       return toast(A("Захира шуд ✓", "Сохранено ✓"));
     }
+    if (cmd === "savesale") {
+      const $ = s => document.querySelector(s), end = new Date($("#s_end").value).getTime();
+      if (!end || end <= Date.now()) return toast(A("Вақти анҷоми аксия бояд дар оянда бошад", "Время окончания акции должно быть в будущем"));
+      saveCfg({ sale: { ...S.sale, on: $("#s_son").checked, percent: Math.max(0, Math.min(90, +$("#s_sale").value || 0)), end } });
+      toast(A("Захира шуд ✓", "Сохранено ✓")); return LN.render();
+    }
+    if (cmd === "cedit") return catSheet(x);
+    if (cmd === "cup") { const l = cats(); [l[+x - 1], l[+x]] = [l[+x], l[+x - 1]]; saveCfg({ cats: l }); return LN.render(); }
+    if (cmd === "cdelc") {
+      const c = cats()[+x], n = LN.P.filter(p => !p.deleted && p.cat === c.id).length;
+      const m = sheet(`<h3>🗑 ${A("Категорияро нест кардан?", "Удалить категорию?")}</h3>
+        <p class="muted">${n ? A(`Дар он ${n} мол ҳаст. Молҳо нест намешаванд, онҳо дар «Ҳама» мемонанд. Баъд категорияи навашонро дар таҳрири мол интихоб кунед.`, `В ней ${n} товаров. Товары не удалятся, они останутся в «Все». Потом выберите им новую категорию в редактировании.`) : A("Дар он мол нест.", "Товаров в ней нет.")}</p>
+        <div class="row2"><button class="btn ghost" data-c="no">${A("Не", "Нет")}</button><button class="btn red" data-c="ok">${A("Нест кардан", "Удалить")}</button></div>`);
+      m.addEventListener("click", e => { const c2 = e.target.dataset.c; if (!c2) return; m.remove(); if (c2 === "ok") { saveCfg({ cats: cats().filter((_, i) => i !== +x) }); LN.render(); } });
+      return;
+    }
+    if (cmd === "sadd") return storySheet();
+    if (cmd === "sdel") { saveCfg({ stories: curStories().filter((_, i) => i !== +x) }); return LN.render(); }
     if (cmd === "bc") { const v = document.querySelector("#bc").value.trim(); if (v) { toast(A("Паём фиристода шуд ✓ (намуна)", "Отправлено ✓ (демо)")); document.querySelector("#bc").value = ""; } return; }
     if (cmd === "wipe") {
       const m = sheet(`<h3>🗑 ${A("Ҳамаи молҳоро нест кардан?", "Удалить все товары?")}</h3>
@@ -317,6 +418,15 @@
   });
   app.addEventListener("change", e => {
     const v = e.target.dataset.a2;
+    if (v && v.startsWith("gen:")) {
+      const g = v.split(":")[1]; let G = enabledG(); G = e.target.checked ? [...new Set([...G, g])] : G.filter(x => x !== g);
+      if (!G.length) { e.target.checked = true; return toast(A("Ақаллан як бахш лозим аст", "Нужен хотя бы один раздел")); }
+      saveCfg({ genders: ["w", "m"].filter(x => G.includes(x)) }); return LN.render();
+    }
+    if (e.target.dataset.bfile) {
+      const g = e.target.dataset.bfile, f = e.target.files[0]; e.target.value = ""; if (!f) return;
+      return window.LNMedia.pickImage(f, { ar: 2, out: 1200 }).then(url => { if (!url) return; saveCfg({ banners: { ...(S.banners || {}), [g]: url } }); toast(A("Баннер иваз шуд ✓", "Баннер заменён ✓")); LN.render(); });
+    }
     if (v && v.startsWith("vis:")) { const id = +v.split(":")[1]; setP(LN.P.map(p => p.id === id ? { ...p, hidden: !e.target.checked } : p)); return LN.render(); }
     const f = e.target.files && e.target.files[0], M = window.LNMedia; if (!f) return;
     const done = fn => url => { e.target.value = ""; if (!url) return; readForm(); fn(state.aedit, url); LN.render(); };
