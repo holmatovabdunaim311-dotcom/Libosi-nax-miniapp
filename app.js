@@ -298,7 +298,7 @@
       <h2 class="ttl">${tgL ? "Маркази дастгирӣ" : "Центр поддержки"}</h2>
       <div class="supbox"><div class="supic">☎</div><b>${tgL ? "Савол доред?" : "Есть вопрос?"}</b><p class="muted">${tgL ? "Дар бораи андоза, фармоиш ё расонидан пурсед — мо зуд ҷавоб медиҳем." : "Спросите о размере, заказе или доставке — ответим быстро."}</p></div>
       <div class="group">
-        <a class="row link" href="tel:${S.phone.replace(/\s/g, "")}"><span>📞 ${t("call")}<small class="muted">${S.phone}</small></span><span>›</span></a>
+        ${S.phone ? `<a class="row link" href="tel:${S.phone.replace(/\s/g, "")}"><span>📞 ${t("call")}<small class="muted">${S.phone}</small></span><span>›</span></a>` : ""}
         <button class="row link" data-writetg><span>✈️ ${t("writeTg")}<small class="muted">@${S.sellerUsername}</small></span><span>›</span></button>
         ${S.instagram ? `<button class="row link" data-ig><span class="igrow">${IG}<span>Instagram<small class="muted">@${S.instagram}</small></span></span><span>›</span></button>` : ""}
         ${S.whatsapp ? `<a class="row link" href="https://wa.me/${S.whatsapp}" target="_blank"><span>💬 WhatsApp</span><span>›</span></a>` : ""}

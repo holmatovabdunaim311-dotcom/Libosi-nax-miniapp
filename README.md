@@ -53,3 +53,8 @@ buyurtma formasi (ism, telefon, manzil, to'lov usuli), buyurtma Telegram'da sotu
 - Rasm: JPG/PNG/WebP/HEIC (HEIC brauzerda JPG'ga aylantiriladi) → qo'lda kesish → 1080×1080 JPG.
 - Video: MP4/MOV/WebM, 50 MB gacha. iPhone'dagi HEVC .mov ba'zi Android/Windows'da o'ynamasligi mumkin — MP4 (H.264) tavsiya.
 - Buyurtma berilganda serverdagi qoldiq avtomatik kamayadi (place_order).
+
+## O'zbekcha namuna (uz/)
+`uz/` — o'zbekcha (lotin) + ruscha, narxlar so'mda, serversiz (ma'lumot telefonda), +992 raqamsiz namuna do'kon.
+Havola: https://holmatovabdunaim311-dotcom.github.io/Libosi-nax-miniapp/uz/
+Asosiy kod o'zgarsa: `python3 tools/build_uz.py` (tarjimalar `tools/uz_tr.py`, aniq bo'laklar `tools/uz_extra.py`).
