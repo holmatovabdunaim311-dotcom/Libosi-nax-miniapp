@@ -14,6 +14,8 @@ EXTRA = {
   (r'"NAV10": 10, "SALOM": 5', '"YANGI10": 10, "SALOM": 5'),
  ],
  "app.js": [
+  ('${t("delivery")} ${t("free")} ${state.lang === "tg" ? "dan" : "от"} ${money(S.freeDeliveryFrom)}', '${state.lang === "tg" ? `${money(S.freeDeliveryFrom)}dan yetkazish bepul` : `${t("delivery")} ${t("free")} от ${money(S.freeDeliveryFrom)}`}'),
+  ('${t("delivery")}: ${t("free")} ${state.lang === "tg" ? "dan" : "от"} ${money(S.freeDeliveryFrom)}', '${state.lang === "tg" ? `${money(S.freeDeliveryFrom)}dan yetkazish bepul` : `${t("delivery")}: ${t("free")} от ${money(S.freeDeliveryFrom)}`}'),
   ('"+992 ..."', '"+998 ..."'),
   ('${t("phone")} +992', '${t("phone")} +998'),
   ("` · то ${to}`", "` · ${to} gacha`"),

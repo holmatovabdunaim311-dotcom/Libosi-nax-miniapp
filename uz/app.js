@@ -129,7 +129,7 @@
     const g = Gs().find(x => x.id === state.gender), bimg = (S.banners || {})[g.id] || g.banner, sOn = saleOn();
     const plain = state.cat === "all" && !q && !state.fSize;
     return `
-      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${t("delivery")} ${t("free")} ${state.lang === "tg" ? "dan" : "от"} ${money(S.freeDeliveryFrom)}</span>${promos().filter(promoLive).slice(0, 2).map(p => `<span>🎁 ${esc(p.code)} −${+p.pct}%</span>`).join("")}${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
+      <div class="ann"><div class="track">${[0, 1].map(() => `<span>🚚 ${state.lang === "tg" ? `${money(S.freeDeliveryFrom)}dan yetkazish bepul` : `${t("delivery")} ${t("free")} от ${money(S.freeDeliveryFrom)}`}</span>${promos().filter(promoLive).slice(0, 2).map(p => `<span>🎁 ${esc(p.code)} −${+p.pct}%</span>`).join("")}${sOn ? `<span>🔥 ${t("sale")} −${S.sale.percent}%</span>` : ""}`).join("")}</div></div>
       <header class="top">
         <div class="brand"><img class="lg" src="img/logo.png" alt=""><div class="logo">${(w => `<span>${esc(w[0])}</span> ${esc(w.slice(1).join(" "))}`)(String(S.name).split(" "))}<small>${L(S.slogan)}</small></div></div>
         <div class="hbtns">${canFS() ? `<button class="iconb fsb" data-fs aria-label="fullscreen">${tg.isFullscreen ? FS_OUT : FS_IN}</button>` : ""}<button class="iconb" data-more aria-label="more">⋯</button><button class="iconb" data-go="favs" aria-label="favs">♡${state.favs.length ? "<em></em>" : ""}</button><button class="iconb" data-go="settings" aria-label="settings">☰</button></div>
@@ -186,7 +186,7 @@
           <div class="colors">${p.colors.map(c => `<button class="clr ${state.color === c ? "on" : ""}" style="background:${c}" data-color="${c}"></button>`).join("")}</div>
           <div class="lbl">${t("size")} <a href="#" data-sizehelp>📏 ${t("sizeHelp")}</a></div>
           <div class="sizes">${p.sizes.map(s => `<button class="sz ${state.size === s ? "on" : ""}" data-size="${s}">${s}</button>`).join("")}</div>
-          <div class="perks"><div>🚚 ${t("delivery")}: ${t("free")} ${state.lang === "tg" ? "dan" : "от"} ${money(S.freeDeliveryFrom)}</div></div>
+          <div class="perks"><div>🚚 ${state.lang === "tg" ? `${money(S.freeDeliveryFrom)}dan yetkazish bepul` : `${t("delivery")}: ${t("free")} от ${money(S.freeDeliveryFrom)}`}</div></div>
           ${sim.length ? `<div class="sec"><h3>${t("similar")}</h3></div><div class="hits hs">${sim.map(card).join("")}</div>` : ""}
         </div>
         <div class="buybar"><div><small class="muted">${t("total")}</small><b>${money(pp(p))}</b></div>${out ? `<button class="btn" disabled style="opacity:.5">${state.lang === "tg" ? "Tugadi" : "Нет в наличии"}</button>` : `<button class="btn" data-add>${t("add")}</button>`}</div>
